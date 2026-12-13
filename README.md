@@ -77,7 +77,7 @@ The data is public and was transformed for this project (deduplication, recomput
 |---|---|---|
 | Pages | 7 (including drill-through and tooltip pages) | 3: Overview, Products, Customers and Regions |
 | Data | Full star schema, 7.7 M fact rows | Aggregated extracts (month × county × chain × family, and others) to respect the tool's limits |
-| Access | `.pbix` in the GitHub Release (no free public link) | [Public link](https://datastudio.google.com/reporting/26ba5834-7463-4fd9-92c5-b841ce4e52e8), no sign-in |
+| Access | `.pbix` in the [GitHub Release](https://github.com/lernestoadiaz/C02-wholesale-sales-dashboard/releases/tag/v1.0.0) (no free public link) | [Public link](https://datastudio.google.com/reporting/26ba5834-7463-4fd9-92c5-b841ce4e52e8), no sign-in |
 
 Looker Studio shows compact numbers by design (for example $424.8M), and formats numbers and dates by the viewer's locale. Seven of the 15 headline values match Power BI within that display rounding rather than to 0.01 %; the underlying extracts match SQL exactly.
 

@@ -77,7 +77,7 @@ Los datos son públicos y se transformaron para este proyecto (deduplicación, l
 |---|---|---|
 | Páginas | 7 (con drill-through y tooltip) | 3: Overview, Products, Customers and Regions |
 | Datos | Modelo estrella completo, 7.7 M de filas de hechos | Extractos agregados (mes × condado × cadena × familia, y otros) para respetar los límites de la herramienta |
-| Acceso | `.pbix` en el Release de GitHub (no hay enlace público gratuito) | [Enlace público](https://datastudio.google.com/reporting/26ba5834-7463-4fd9-92c5-b841ce4e52e8), sin iniciar sesión |
+| Acceso | `.pbix` en el [Release de GitHub](https://github.com/lernestoadiaz/C02-wholesale-sales-dashboard/releases/tag/v1.0.0) (no hay enlace público gratuito) | [Enlace público](https://datastudio.google.com/reporting/26ba5834-7463-4fd9-92c5-b841ce4e52e8), sin iniciar sesión |
 
 Looker Studio muestra números compactos por diseño (por ejemplo $424.8M) y da formato a números y fechas según la configuración regional de quien lo ve. Siete de los 15 valores principales coinciden con Power BI dentro de ese redondeo de pantalla y no al 0.01 %; los extractos de origen coinciden exactamente con SQL.
 

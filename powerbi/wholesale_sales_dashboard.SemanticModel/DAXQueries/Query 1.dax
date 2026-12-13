@@ -1,0 +1,6 @@
+EVALUATE
+ROW (
+    "Net Sales", [Net Sales],
+    "Sales Lines", [Sales Lines],
+    "Duplicate Rows Removed", [Duplicate Rows Removed]
+)

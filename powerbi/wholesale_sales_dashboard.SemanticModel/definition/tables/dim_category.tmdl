@@ -1,0 +1,47 @@
+/// Categories with family from src/reference/category_families.csv.
+table dim_category
+	lineageTag: aa997f1a-dab0-4d20-bd02-db172b675682
+
+	column category_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 4896aca6-a977-4910-9e7e-176551dd3524
+		summarizeBy: none
+		sourceColumn: category_key
+
+	column category_code
+		dataType: string
+		lineageTag: f0dff3d6-4a4f-4190-8551-1c26494f82d9
+		summarizeBy: none
+		sourceColumn: category_code
+
+	column category_name
+		dataType: string
+		lineageTag: 147e982e-8b25-44f7-9389-18f56fc3bff5
+		summarizeBy: none
+		sourceColumn: category_name
+
+	column family
+		dataType: string
+		lineageTag: f8913fac-ef07-4d13-b7fd-710eca5ba25c
+		summarizeBy: none
+		sourceColumn: family
+
+	partition dim_category = m
+		mode: import
+		source =
+				let
+					Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\dim_category.parquet" ) ),
+					Typed = Table.TransformColumnTypes (
+						Source,
+						{
+							{"category_key", Int64.Type},
+							{"category_code", type text},
+							{"category_name", type text},
+							{"family", type text}
+						}
+					)
+				in
+					Typed
+

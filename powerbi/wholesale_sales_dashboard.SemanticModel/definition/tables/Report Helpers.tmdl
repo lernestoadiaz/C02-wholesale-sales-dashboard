@@ -1,0 +1,168 @@
+/// Report-only measures (titles, drill-through headers, Pareto, mix and chain splits). KPIs stay in fact_sales.
+table 'Report Helpers'
+	lineageTag: 5f040b58-0c8a-4286-8ed9-f8330a60be19
+
+	/// Prior-year bottles for the metric switch.
+	measure 'Bottles Sold PY' = CALCULATE ( [Bottles Sold], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+		formatString: #,0
+		displayFolder: Metric Switch
+		lineageTag: aa499fb4-d4d1-427a-9a2f-b38c38986b2c
+
+	/// K14 in the prior year (same period).
+	measure 'Category Mix % PY' = CALCULATE ( [Category Mix %], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+		formatString: 0.0%
+		displayFolder: Mix
+		lineageTag: 12edac03-777e-4ebc-b6cf-5f5b3c6a7bec
+
+	/// Change of K14 vs the prior year, in percentage points.
+	measure 'Category Mix Change (pp)' =
+			VAR _cur = [Category Mix %]
+			VAR _prev = [Category Mix % PY]
+			RETURN
+				IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), ( _cur - _prev ) * 100 )
+		formatString: +0.0\ \p\p;-0.0\ \p\p;0.0\ \p\p
+		displayFolder: Mix
+		lineageTag: 250f343d-8629-4634-8fcb-90e7a10243ab
+
+	/// Net sales of stores that belong to a chain.
+	measure 'Chain Stores Net Sales' = CALCULATE ( [Net Sales], KEEPFILTERS ( dim_store[is_chain] = TRUE () ) )
+		formatString: \$#,0
+		displayFolder: Chains
+		lineageTag: 1957d3c6-e89c-4668-9ede-cc1eebee0aca
+
+	/// Net sales of independent stores.
+	measure 'Independent Stores Net Sales' = CALCULATE ( [Net Sales], KEEPFILTERS ( dim_store[is_chain] = FALSE () ) )
+		formatString: \$#,0
+		displayFolder: Chains
+		lineageTag: 6b9e8eca-f877-4681-bcb6-48afd2cce0d4
+
+	/// Share of net sales from chain stores.
+	measure 'Chain Stores Sales %' = DIVIDE ( [Chain Stores Net Sales], [Net Sales] )
+		formatString: 0.0%
+		displayFolder: Chains
+		lineageTag: 82236066-b398-49b2-8d1a-5a9984108e11
+
+	/// Share of each chain within the chains in the current filters (use with dim_store[chain]).
+	measure 'Share of Selected Chains %' = DIVIDE ( [Net Sales], CALCULATE ( [Net Sales], ALLSELECTED ( dim_store[chain] ) ) )
+		formatString: 0.0%
+		displayFolder: Chains
+		lineageTag: 02d5f8d1-09b2-4711-b920-87c9ff6a0ebd
+
+	/// Pareto: share of net sales from the top X % of active stores (X from 'Store Percentile'). At 10 it equals K12.
+	measure 'Cumulative Store Share %' =
+			VAR _p = SELECTEDVALUE ( 'Store Percentile'[Top % of Stores] )
+			VAR _stores =
+				FILTER (
+					ADDCOLUMNS ( VALUES ( dim_store[store_key] ), "@net", [Net Sales] ),
+					[@net] > 0
+				)
+			VAR _topN = ROUNDUP ( COUNTROWS ( _stores ) * _p / 100, 0 )
+			VAR _top = TOPN ( _topN, _stores, [@net], DESC )
+			RETURN
+				IF ( NOT ISBLANK ( _p ), DIVIDE ( SUMX ( _top, [@net] ), [Net Sales] ) )
+		formatString: 0.0%
+		displayFolder: Concentration
+		lineageTag: df83567e-97e8-4e7b-8be6-cad700449f94
+
+	/// "2025 vs 2024" for titles; asks for one year when several are selected.
+	measure 'Period Label' =
+			VAR _year = SELECTEDVALUE ( dim_date[year] )
+			RETURN
+				IF ( ISBLANK ( _year ), "Select one year", _year & " vs " & ( _year - 1 ) )
+		displayFolder: Titles
+		lineageTag: af5a1eaf-c06a-43f7-958d-a71be8ce455a
+
+	/// Title of the trend chart, following the metric switch.
+	measure 'Trend Title' = SELECTEDVALUE ( Metric[Metric Group], "Net Sales" ) & " by month · " & [Period Label]
+		displayFolder: Titles
+		lineageTag: a63953bc-d8ba-48e3-bab8-bbb911ee9e01
+
+	/// Header of the "Month at a glance" tooltip page.
+	measure 'Tooltip Title' =
+			IF (
+				HASONEVALUE ( dim_date[month_start] ),
+				FORMAT ( SELECTEDVALUE ( dim_date[month_start] ), "mmmm yyyy" ),
+				[Period Label]
+			)
+		displayFolder: Titles
+		lineageTag: e6168a2d-4083-41fd-8ce8-c5a1db08e5c2
+
+	/// Store Detail header: one store, one chain or one county.
+	measure 'Store Title' =
+			VAR _stores = COUNTROWS ( VALUES ( dim_store[store_key] ) )
+			RETURN
+				SWITCH (
+					TRUE (),
+					_stores = 1, SELECTEDVALUE ( dim_store[store_name] ) & " · #" & SELECTEDVALUE ( dim_store[store_no] ),
+					HASONEVALUE ( dim_store[chain] ), SELECTEDVALUE ( dim_store[chain] ) & " · " & FORMAT ( _stores, "#,0" ) & " stores",
+					HASONEVALUE ( dim_store[county] ), SELECTEDVALUE ( dim_store[county] ) & " County · " & FORMAT ( _stores, "#,0" ) & " stores",
+					"Drill through from a store, chain or county"
+				)
+		displayFolder: Titles
+		lineageTag: c49510f3-bd21-4684-b616-a5066cfd53a5
+
+	/// Store Detail subtitle: chain, location and purchase dates of one store.
+	measure 'Store Subtitle' =
+			IF (
+				HASONEVALUE ( dim_store[store_key] ),
+				SELECTEDVALUE ( dim_store[chain] ) & " · " & SELECTEDVALUE ( dim_store[city] ) & ", "
+					& SELECTEDVALUE ( dim_store[county] ) & " County · First purchase "
+					& FORMAT ( SELECTEDVALUE ( dim_store[first_purchase_date] ), "mmm d, yyyy" )
+					& " · Last purchase " & FORMAT ( SELECTEDVALUE ( dim_store[last_purchase_date] ), "mmm d, yyyy" ),
+				"Active stores: " & FORMAT ( [Active Stores], "#,0" )
+			)
+		displayFolder: Titles
+		lineageTag: d3439dc2-c797-47c0-82d6-e3664007d807
+
+	/// Item Detail header: one item, one category or one family.
+	measure 'Item Title' =
+			SWITCH (
+				TRUE (),
+				HASONEVALUE ( dim_item[item_key] ), SELECTEDVALUE ( dim_item[item_description] ) & " · #" & SELECTEDVALUE ( dim_item[item_no] ),
+				HASONEVALUE ( dim_category[category_name] ), SELECTEDVALUE ( dim_category[category_name] ),
+				HASONEVALUE ( dim_category[family] ), SELECTEDVALUE ( dim_category[family] ),
+				"Drill through from an item or category"
+			)
+		displayFolder: Titles
+		lineageTag: eda87063-2371-4bcf-9bac-c0dbd254e309
+
+	/// Item Detail subtitle: categories and vendors as sold in the current filters, bottle size and pack.
+	measure 'Item Subtitle' =
+			IF (
+				HASONEVALUE ( dim_item[item_key] ),
+				"Sold as "
+					& CONCATENATEX ( CALCULATETABLE ( VALUES ( dim_category[category_name] ), fact_sales ), dim_category[category_name], " / ", dim_category[category_name], ASC )
+					& " · Vendor "
+					& CONCATENATEX ( CALCULATETABLE ( VALUES ( dim_vendor[vendor_name] ), fact_sales ), dim_vendor[vendor_name], " / ", dim_vendor[vendor_name], ASC )
+					& " · " & FORMAT ( SELECTEDVALUE ( dim_item[bottle_volume_ml] ), "#,0" ) & " ml, pack of " & SELECTEDVALUE ( dim_item[pack] ),
+				"Items sold: " & FORMAT ( CALCULATE ( DISTINCTCOUNT ( fact_sales[item_key] ) ), "#,0" )
+			)
+		displayFolder: Titles
+		lineageTag: 1343c50c-57b8-4995-a46f-1a2d009dca7f
+
+	/// Current-year value of the metric chosen in the Metric switch (Net Sales, Liters Sold or Bottles Sold).
+	measure 'Selected Metric' = SWITCH ( SELECTEDVALUE ( Metric[Metric Group], "Net Sales" ), "Liters Sold", [Liters Sold], "Bottles Sold", [Bottles Sold], [Net Sales] )
+		displayFolder: Metric Switch
+		lineageTag: e4e2d161-0387-46e9-931f-c5f0581cff7d
+
+		formatStringDefinition = IF ( SELECTEDVALUE ( Metric[Metric Group], "Net Sales" ) = "Net Sales", "$#,0", "#,0" )
+
+	/// Prior-year value of the metric chosen in the Metric switch.
+	measure 'Selected Metric PY' = SWITCH ( SELECTEDVALUE ( Metric[Metric Group], "Net Sales" ), "Liters Sold", [Liters Sold PY], "Bottles Sold", [Bottles Sold PY], [Net Sales PY] )
+		displayFolder: Metric Switch
+		lineageTag: 6148b7e3-649d-4642-aeb5-7f18c49d0290
+
+		formatStringDefinition = IF ( SELECTEDVALUE ( Metric[Metric Group], "Net Sales" ) = "Net Sales", "$#,0", "#,0" )
+
+	column Helper
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 596f1a8e-ce90-4cd9-8639-0c2b26830b02
+		summarizeBy: none
+		sourceColumn: [Helper]
+
+	partition 'Report Helpers' = calculated
+		mode: import
+		source = ROW ( "Helper", 0 )
+

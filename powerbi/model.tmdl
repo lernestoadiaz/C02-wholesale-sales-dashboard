@@ -1,0 +1,965 @@
+createOrReplace
+
+	/// Folder that holds the Parquet files built by src/build_model.py (data/processed/model), without a trailing backslash.
+	expression DataFolder = "C:\path\to\C02-wholesale-sales-dashboard\data\processed\model" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+		annotation PBI_ResultType = Text
+
+	/// One deduplicated invoice line (data_model.md R01-R14). Vendor and category keys are as sold.
+	table fact_sales
+
+		/// K04. Revenue after returns: sum of sales_usd.
+		measure 'Net Sales' = SUM ( fact_sales[sales_usd] )
+			formatString: \$#,0
+			displayFolder: 1 Sales
+
+		/// K01. Value of shipped product before returns (lines with bottles > 0).
+		measure 'Gross Sales' = CALCULATE ( SUM ( fact_sales[sales_usd] ), KEEPFILTERS ( fact_sales[is_return] = FALSE () ) )
+			formatString: \$#,0
+			displayFolder: 1 Sales
+
+		/// K02. Value of returned product, as a positive number (lines with bottles < 0).
+		measure Returns = - CALCULATE ( SUM ( fact_sales[sales_usd] ), KEEPFILTERS ( fact_sales[is_return] = TRUE () ) )
+			formatString: \$#,0
+			displayFolder: 1 Sales
+
+		/// K03. Returns as a share of gross sales.
+		measure 'Return Rate %' = DIVIDE ( [Returns], [Gross Sales] )
+			formatString: 0.00%
+			displayFolder: 1 Sales
+
+		/// K05. Net liters (bottles x bottle volume / 1000).
+		measure 'Liters Sold' = SUM ( fact_sales[liters] )
+			formatString: #,0
+			displayFolder: 1 Sales
+
+		/// K06. Net bottles.
+		measure 'Bottles Sold' = SUM ( fact_sales[bottles] )
+			formatString: #,0
+			displayFolder: 1 Sales
+
+		/// K07. Net sales per net liter (premiumization signal).
+		measure 'Price per Liter' = DIVIDE ( [Net Sales], [Liters Sold] )
+			formatString: \$#,0.00
+			displayFolder: 1 Sales
+
+		/// Number of invoice lines (row count used in the SQL reconciliation).
+		measure 'Sales Lines' = COUNTROWS ( fact_sales )
+			formatString: #,0
+			displayFolder: 1 Sales
+
+		/// K08. Stores with net sales > 0 in the current filter context.
+		measure 'Active Stores' = COUNTROWS ( FILTER ( VALUES ( dim_store[store_key] ), [Net Sales] > 0 ) )
+			formatString: #,0
+			displayFolder: 2 Customers
+
+		/// K11. Net sales divided by active stores.
+		measure 'Net Sales per Active Store' = DIVIDE ( [Net Sales], [Active Stores] )
+			formatString: \$#,0
+			displayFolder: 2 Customers
+
+		/// K09. Stores active (net sales > 0) in the selected year and not in the prior year. Needs one year selected; starts in 2024.
+		measure 'New Stores' =
+				VAR _year = SELECTEDVALUE ( dim_date[year] )
+				VAR _firstYear = CALCULATE ( MIN ( dim_date[year] ), REMOVEFILTERS ( dim_date ) )
+				VAR _stores =
+					ADDCOLUMNS (
+						VALUES ( dim_store[store_key] ),
+						"@cy", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year ),
+						"@py", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year - 1 )
+					)
+				RETURN
+					IF ( _year > _firstYear, COUNTROWS ( FILTER ( _stores, [@cy] > 0 && NOT ( [@py] > 0 ) ) ) )
+			formatString: #,0
+			displayFolder: 2 Customers
+
+		/// Stores active in the selected year and in the prior year. Needs one year selected.
+		measure 'Retained Stores' =
+				VAR _year = SELECTEDVALUE ( dim_date[year] )
+				VAR _firstYear = CALCULATE ( MIN ( dim_date[year] ), REMOVEFILTERS ( dim_date ) )
+				VAR _stores =
+					ADDCOLUMNS (
+						VALUES ( dim_store[store_key] ),
+						"@cy", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year ),
+						"@py", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year - 1 )
+					)
+				RETURN
+					IF ( _year > _firstYear, COUNTROWS ( FILTER ( _stores, [@cy] > 0 && [@py] > 0 ) ) )
+			formatString: #,0
+			displayFolder: 2 Customers
+
+		/// K10. Stores active in the prior year and not in the selected year. Needs one year selected; starts in 2024.
+		measure 'Lost Stores' =
+				VAR _year = SELECTEDVALUE ( dim_date[year] )
+				VAR _firstYear = CALCULATE ( MIN ( dim_date[year] ), REMOVEFILTERS ( dim_date ) )
+				VAR _stores =
+					ADDCOLUMNS (
+						VALUES ( dim_store[store_key] ),
+						"@cy", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year ),
+						"@py", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year - 1 )
+					)
+				RETURN
+					IF ( _year > _firstYear, COUNTROWS ( FILTER ( _stores, NOT ( [@cy] > 0 ) && [@py] > 0 ) ) )
+			formatString: #,0
+			displayFolder: 2 Customers
+
+		/// Net sales of new stores in the selected year (sales impact of K09).
+		measure 'New Stores Net Sales' =
+				VAR _year = SELECTEDVALUE ( dim_date[year] )
+				VAR _firstYear = CALCULATE ( MIN ( dim_date[year] ), REMOVEFILTERS ( dim_date ) )
+				VAR _stores =
+					ADDCOLUMNS (
+						VALUES ( dim_store[store_key] ),
+						"@cy", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year ),
+						"@py", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year - 1 )
+					)
+				RETURN
+					IF ( _year > _firstYear, SUMX ( FILTER ( _stores, [@cy] > 0 && NOT ( [@py] > 0 ) ), [@cy] ) )
+			formatString: \$#,0
+			displayFolder: 2 Customers
+
+		/// Prior-year net sales of stores lost in the selected year (sales impact of K10).
+		measure 'Lost Stores PY Net Sales' =
+				VAR _year = SELECTEDVALUE ( dim_date[year] )
+				VAR _firstYear = CALCULATE ( MIN ( dim_date[year] ), REMOVEFILTERS ( dim_date ) )
+				VAR _stores =
+					ADDCOLUMNS (
+						VALUES ( dim_store[store_key] ),
+						"@cy", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year ),
+						"@py", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year - 1 )
+					)
+				RETURN
+					IF ( _year > _firstYear, SUMX ( FILTER ( _stores, NOT ( [@cy] > 0 ) && [@py] > 0 ), [@py] ) )
+			formatString: \$#,0
+			displayFolder: 2 Customers
+
+		/// K12. Share of net sales from the top 10 % of active stores by net sales (store count rounded up).
+		measure 'Top 10% Store Share' =
+				VAR _stores =
+					FILTER (
+						ADDCOLUMNS ( VALUES ( dim_store[store_key] ), "@net", [Net Sales] ),
+						[@net] > 0
+					)
+				VAR _topN = ROUNDUP ( COUNTROWS ( _stores ) / 10, 0 )
+				VAR _top = TOPN ( _topN, _stores, [@net], DESC )
+				RETURN
+					DIVIDE ( SUMX ( _top, [@net] ), [Net Sales] )
+			formatString: 0.0%
+			displayFolder: 3 Concentration and Mix
+
+		/// K13. Share of net sales from the 20 largest vendors by net sales.
+		measure 'Top 20 Vendor Share' =
+				VAR _vendors = ADDCOLUMNS ( VALUES ( dim_vendor[vendor_key] ), "@net", [Net Sales] )
+				VAR _top = TOPN ( 20, _vendors, [@net], DESC )
+				RETURN
+					DIVIDE ( SUMX ( _top, [@net] ), [Net Sales] )
+			formatString: 0.0%
+			displayFolder: 3 Concentration and Mix
+
+		/// K14. Share of net sales over all categories (use with family or category).
+		measure 'Category Mix %' = DIVIDE ( [Net Sales], CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_category ) ) )
+			formatString: 0.0%
+			displayFolder: 3 Concentration and Mix
+
+		/// K14. Share of net sales over all vendors.
+		measure 'Vendor Mix %' = DIVIDE ( [Net Sales], CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_vendor ) ) )
+			formatString: 0.0%
+			displayFolder: 3 Concentration and Mix
+
+		/// K14. Share of net sales over all stores (use with chain, county or store).
+		measure 'Store Mix %' = DIVIDE ( [Net Sales], CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_store ) ) )
+			formatString: 0.0%
+			displayFolder: 3 Concentration and Mix
+
+		/// T01. Net Sales in the same period one year earlier.
+		measure 'Net Sales PY' = CALCULATE ( [Net Sales], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+			formatString: \$#,0
+			displayFolder: 4 Time Intelligence\Net Sales
+
+		/// T02. Change of Net Sales vs the same period one year earlier.
+		measure 'Net Sales YoY %' =
+				VAR _cur = [Net Sales]
+				VAR _prev = [Net Sales PY]
+				RETURN
+					IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+			formatString: 0.0%
+			displayFolder: 4 Time Intelligence\Net Sales
+
+		/// T03. Net Sales in the previous month (use at month level).
+		measure 'Net Sales PM' = CALCULATE ( [Net Sales], DATEADD ( dim_date[date], -1, MONTH ) )
+			formatString: \$#,0
+			displayFolder: 4 Time Intelligence\Net Sales
+
+		/// T03. Change of Net Sales vs the previous month.
+		measure 'Net Sales MoM %' =
+				VAR _cur = [Net Sales]
+				VAR _prev = [Net Sales PM]
+				RETURN
+					IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+			formatString: 0.0%
+			displayFolder: 4 Time Intelligence\Net Sales
+
+		/// T04. Net Sales from 1 January to the last date in context.
+		measure 'Net Sales YTD' = CALCULATE ( [Net Sales], DATESYTD ( dim_date[date] ) )
+			formatString: \$#,0
+			displayFolder: 4 Time Intelligence\Net Sales
+
+		/// T04. Net Sales year-to-date one year earlier.
+		measure 'Net Sales PY YTD' = CALCULATE ( [Net Sales], SAMEPERIODLASTYEAR ( DATESYTD ( dim_date[date] ) ) )
+			formatString: \$#,0
+			displayFolder: 4 Time Intelligence\Net Sales
+
+		/// T04. Change of Net Sales YTD vs prior-year YTD.
+		measure 'Net Sales YTD vs PY %' =
+				VAR _cur = [Net Sales YTD]
+				VAR _prev = [Net Sales PY YTD]
+				RETURN
+					IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+			formatString: 0.0%
+			displayFolder: 4 Time Intelligence\Net Sales
+
+		/// T01. Liters Sold in the same period one year earlier.
+		measure 'Liters Sold PY' = CALCULATE ( [Liters Sold], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+			formatString: #,0
+			displayFolder: 4 Time Intelligence\Liters Sold
+
+		/// T02. Change of Liters Sold vs the same period one year earlier.
+		measure 'Liters Sold YoY %' =
+				VAR _cur = [Liters Sold]
+				VAR _prev = [Liters Sold PY]
+				RETURN
+					IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+			formatString: 0.0%
+			displayFolder: 4 Time Intelligence\Liters Sold
+
+		/// T03. Liters Sold in the previous month (use at month level).
+		measure 'Liters Sold PM' = CALCULATE ( [Liters Sold], DATEADD ( dim_date[date], -1, MONTH ) )
+			formatString: #,0
+			displayFolder: 4 Time Intelligence\Liters Sold
+
+		/// T03. Change of Liters Sold vs the previous month.
+		measure 'Liters Sold MoM %' =
+				VAR _cur = [Liters Sold]
+				VAR _prev = [Liters Sold PM]
+				RETURN
+					IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+			formatString: 0.0%
+			displayFolder: 4 Time Intelligence\Liters Sold
+
+		/// T04. Liters Sold from 1 January to the last date in context.
+		measure 'Liters Sold YTD' = CALCULATE ( [Liters Sold], DATESYTD ( dim_date[date] ) )
+			formatString: #,0
+			displayFolder: 4 Time Intelligence\Liters Sold
+
+		/// T04. Liters Sold year-to-date one year earlier.
+		measure 'Liters Sold PY YTD' = CALCULATE ( [Liters Sold], SAMEPERIODLASTYEAR ( DATESYTD ( dim_date[date] ) ) )
+			formatString: #,0
+			displayFolder: 4 Time Intelligence\Liters Sold
+
+		/// T04. Change of Liters Sold YTD vs prior-year YTD.
+		measure 'Liters Sold YTD vs PY %' =
+				VAR _cur = [Liters Sold YTD]
+				VAR _prev = [Liters Sold PY YTD]
+				RETURN
+					IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+			formatString: 0.0%
+			displayFolder: 4 Time Intelligence\Liters Sold
+
+		/// T01. Price per Liter in the same period one year earlier.
+		measure 'Price per Liter PY' = CALCULATE ( [Price per Liter], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+			formatString: \$#,0.00
+			displayFolder: 4 Time Intelligence\Price per Liter
+
+		/// T02. Change of Price per Liter vs the same period one year earlier.
+		measure 'Price per Liter YoY %' =
+				VAR _cur = [Price per Liter]
+				VAR _prev = [Price per Liter PY]
+				RETURN
+					IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+			formatString: 0.0%
+			displayFolder: 4 Time Intelligence\Price per Liter
+
+		/// T03. Price per Liter in the previous month (use at month level).
+		measure 'Price per Liter PM' = CALCULATE ( [Price per Liter], DATEADD ( dim_date[date], -1, MONTH ) )
+			formatString: \$#,0.00
+			displayFolder: 4 Time Intelligence\Price per Liter
+
+		/// T03. Change of Price per Liter vs the previous month.
+		measure 'Price per Liter MoM %' =
+				VAR _cur = [Price per Liter]
+				VAR _prev = [Price per Liter PM]
+				RETURN
+					IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+			formatString: 0.0%
+			displayFolder: 4 Time Intelligence\Price per Liter
+
+		/// T04. Price per Liter from 1 January to the last date in context.
+		measure 'Price per Liter YTD' = CALCULATE ( [Price per Liter], DATESYTD ( dim_date[date] ) )
+			formatString: \$#,0.00
+			displayFolder: 4 Time Intelligence\Price per Liter
+
+		/// T04. Price per Liter year-to-date one year earlier.
+		measure 'Price per Liter PY YTD' = CALCULATE ( [Price per Liter], SAMEPERIODLASTYEAR ( DATESYTD ( dim_date[date] ) ) )
+			formatString: \$#,0.00
+			displayFolder: 4 Time Intelligence\Price per Liter
+
+		/// T04. Change of Price per Liter YTD vs prior-year YTD.
+		measure 'Price per Liter YTD vs PY %' =
+				VAR _cur = [Price per Liter YTD]
+				VAR _prev = [Price per Liter PY YTD]
+				RETURN
+					IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+			formatString: 0.0%
+			displayFolder: 4 Time Intelligence\Price per Liter
+
+		/// T01. Active Stores in the same period one year earlier.
+		measure 'Active Stores PY' = CALCULATE ( [Active Stores], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+			formatString: #,0
+			displayFolder: 4 Time Intelligence\Active Stores
+
+		/// T02. Change of Active Stores vs the same period one year earlier.
+		measure 'Active Stores YoY %' =
+				VAR _cur = [Active Stores]
+				VAR _prev = [Active Stores PY]
+				RETURN
+					IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+			formatString: 0.0%
+			displayFolder: 4 Time Intelligence\Active Stores
+
+		/// T03. Active Stores in the previous month (use at month level).
+		measure 'Active Stores PM' = CALCULATE ( [Active Stores], DATEADD ( dim_date[date], -1, MONTH ) )
+			formatString: #,0
+			displayFolder: 4 Time Intelligence\Active Stores
+
+		/// T03. Change of Active Stores vs the previous month.
+		measure 'Active Stores MoM %' =
+				VAR _cur = [Active Stores]
+				VAR _prev = [Active Stores PM]
+				RETURN
+					IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+			formatString: 0.0%
+			displayFolder: 4 Time Intelligence\Active Stores
+
+		/// T04. Active Stores from 1 January to the last date in context.
+		measure 'Active Stores YTD' = CALCULATE ( [Active Stores], DATESYTD ( dim_date[date] ) )
+			formatString: #,0
+			displayFolder: 4 Time Intelligence\Active Stores
+
+		/// T04. Active Stores year-to-date one year earlier.
+		measure 'Active Stores PY YTD' = CALCULATE ( [Active Stores], SAMEPERIODLASTYEAR ( DATESYTD ( dim_date[date] ) ) )
+			formatString: #,0
+			displayFolder: 4 Time Intelligence\Active Stores
+
+		/// T04. Change of Active Stores YTD vs prior-year YTD.
+		measure 'Active Stores YTD vs PY %' =
+				VAR _cur = [Active Stores YTD]
+				VAR _prev = [Active Stores PY YTD]
+				RETURN
+					IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+			formatString: 0.0%
+			displayFolder: 4 Time Intelligence\Active Stores
+
+		column sales_line_id
+			dataType: int64
+			isHidden
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: sales_line_id
+
+		column date_key
+			dataType: int64
+			isHidden
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: date_key
+
+		column store_key
+			dataType: int64
+			isHidden
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: store_key
+
+		column item_key
+			dataType: int64
+			isHidden
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: item_key
+
+		column vendor_key
+			dataType: int64
+			isHidden
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: vendor_key
+
+		column category_key
+			dataType: int64
+			isHidden
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: category_key
+
+		column invoice_id
+			dataType: string
+			summarizeBy: none
+			sourceColumn: invoice_id
+
+		column invoice_id_era
+			dataType: string
+			summarizeBy: none
+			sourceColumn: invoice_id_era
+
+		column bottles
+			dataType: int64
+			isHidden
+			formatString: #,0
+			summarizeBy: sum
+			sourceColumn: bottles
+
+		column sales_usd
+			dataType: decimal
+			isHidden
+			formatString: \$#,0.00
+			summarizeBy: sum
+			sourceColumn: sales_usd
+
+		column liters
+			dataType: decimal
+			isHidden
+			formatString: #,0.000
+			summarizeBy: sum
+			sourceColumn: liters
+
+		column is_return
+			dataType: boolean
+			summarizeBy: none
+			sourceColumn: is_return
+
+		partition fact_sales = m
+			mode: import
+			source =
+					let
+						Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\fact_sales.parquet" ) ),
+						Typed = Table.TransformColumnTypes (
+							Source,
+							{
+								{"sales_line_id", Int64.Type},
+								{"date_key", Int64.Type},
+								{"store_key", Int64.Type},
+								{"item_key", Int64.Type},
+								{"vendor_key", Int64.Type},
+								{"category_key", Int64.Type},
+								{"invoice_id", type text},
+								{"invoice_id_era", type text},
+								{"bottles", Int64.Type},
+								{"sales_usd", Currency.Type},
+								{"liters", Currency.Type},
+								{"is_return", type logical}
+							}
+						)
+					in
+						Typed
+
+	/// Calendar 2023-01-01 to 2025-12-31; marked as the date table.
+	table dim_date
+		dataCategory: Time
+
+		column date_key
+			dataType: int64
+			isHidden
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: date_key
+
+		column date
+			dataType: dateTime
+			isKey
+			formatString: yyyy-mm-dd
+			summarizeBy: none
+			sourceColumn: date
+
+		column year
+			dataType: int64
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: year
+
+		column quarter
+			dataType: int64
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: quarter
+
+		column month
+			dataType: int64
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: month
+
+		column month_name
+			dataType: string
+			summarizeBy: none
+			sortByColumn: month
+			sourceColumn: month_name
+
+		column year_month
+			dataType: string
+			summarizeBy: none
+			sourceColumn: year_month
+
+		column month_start
+			dataType: dateTime
+			formatString: mmm yyyy
+			summarizeBy: none
+			sourceColumn: month_start
+
+		column day_of_week
+			dataType: int64
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: day_of_week
+
+		column day_name
+			dataType: string
+			summarizeBy: none
+			sortByColumn: day_of_week
+			sourceColumn: day_name
+
+		column is_weekend
+			dataType: boolean
+			summarizeBy: none
+			sourceColumn: is_weekend
+
+		partition dim_date = m
+			mode: import
+			source =
+					let
+						Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\dim_date.parquet" ) ),
+						Typed = Table.TransformColumnTypes (
+							Source,
+							{
+								{"date_key", Int64.Type},
+								{"date", type date},
+								{"year", Int64.Type},
+								{"quarter", Int64.Type},
+								{"month", Int64.Type},
+								{"month_name", type text},
+								{"year_month", type text},
+								{"month_start", type date},
+								{"day_of_week", Int64.Type},
+								{"day_name", type text},
+								{"is_weekend", type logical}
+							}
+						)
+					in
+						Typed
+
+	/// Stores (customers) with current attributes; chain from src/reference/chain_rules.csv.
+	table dim_store
+
+		column store_key
+			dataType: int64
+			isHidden
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: store_key
+
+		column store_no
+			dataType: string
+			summarizeBy: none
+			sourceColumn: store_no
+
+		column store_name
+			dataType: string
+			summarizeBy: none
+			sourceColumn: store_name
+
+		column chain
+			dataType: string
+			summarizeBy: none
+			sourceColumn: chain
+
+		column is_chain
+			dataType: boolean
+			summarizeBy: none
+			sourceColumn: is_chain
+
+		column address
+			dataType: string
+			dataCategory: Address
+			summarizeBy: none
+			sourceColumn: address
+
+		column city
+			dataType: string
+			dataCategory: City
+			summarizeBy: none
+			sourceColumn: city
+
+		column zip_code
+			dataType: string
+			dataCategory: PostalCode
+			summarizeBy: none
+			sourceColumn: zip_code
+
+		column county_fips
+			dataType: string
+			summarizeBy: none
+			sourceColumn: county_fips
+
+		column county
+			dataType: string
+			dataCategory: County
+			summarizeBy: none
+			sourceColumn: county
+
+		column first_purchase_date
+			dataType: dateTime
+			formatString: yyyy-mm-dd
+			summarizeBy: none
+			sourceColumn: first_purchase_date
+
+		column last_purchase_date
+			dataType: dateTime
+			formatString: yyyy-mm-dd
+			summarizeBy: none
+			sourceColumn: last_purchase_date
+
+		partition dim_store = m
+			mode: import
+			source =
+					let
+						Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\dim_store.parquet" ) ),
+						Typed = Table.TransformColumnTypes (
+							Source,
+							{
+								{"store_key", Int64.Type},
+								{"store_no", type text},
+								{"store_name", type text},
+								{"chain", type text},
+								{"is_chain", type logical},
+								{"address", type text},
+								{"city", type text},
+								{"zip_code", type text},
+								{"county_fips", type text},
+								{"county", type text},
+								{"first_purchase_date", type date},
+								{"last_purchase_date", type date}
+							}
+						)
+					in
+						Typed
+
+	/// Items with current attributes.
+	table dim_item
+
+		column item_key
+			dataType: int64
+			isHidden
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: item_key
+
+		column item_no
+			dataType: string
+			summarizeBy: none
+			sourceColumn: item_no
+
+		column item_description
+			dataType: string
+			summarizeBy: none
+			sourceColumn: item_description
+
+		column pack
+			dataType: int64
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: pack
+
+		column bottle_volume_ml
+			dataType: int64
+			formatString: #,0
+			summarizeBy: none
+			sourceColumn: bottle_volume_ml
+
+		partition dim_item = m
+			mode: import
+			source =
+					let
+						Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\dim_item.parquet" ) ),
+						Typed = Table.TransformColumnTypes (
+							Source,
+							{
+								{"item_key", Int64.Type},
+								{"item_no", type text},
+								{"item_description", type text},
+								{"pack", Int64.Type},
+								{"bottle_volume_ml", Int64.Type}
+							}
+						)
+					in
+						Typed
+
+	/// Vendors with current name.
+	table dim_vendor
+
+		column vendor_key
+			dataType: int64
+			isHidden
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: vendor_key
+
+		column vendor_number
+			dataType: string
+			summarizeBy: none
+			sourceColumn: vendor_number
+
+		column vendor_name
+			dataType: string
+			summarizeBy: none
+			sourceColumn: vendor_name
+
+		partition dim_vendor = m
+			mode: import
+			source =
+					let
+						Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\dim_vendor.parquet" ) ),
+						Typed = Table.TransformColumnTypes (
+							Source,
+							{
+								{"vendor_key", Int64.Type},
+								{"vendor_number", type text},
+								{"vendor_name", type text}
+							}
+						)
+					in
+						Typed
+
+	/// Categories with family from src/reference/category_families.csv.
+	table dim_category
+
+		column category_key
+			dataType: int64
+			isHidden
+			formatString: 0
+			summarizeBy: none
+			sourceColumn: category_key
+
+		column category_code
+			dataType: string
+			summarizeBy: none
+			sourceColumn: category_code
+
+		column category_name
+			dataType: string
+			summarizeBy: none
+			sourceColumn: category_name
+
+		column family
+			dataType: string
+			summarizeBy: none
+			sourceColumn: family
+
+		partition dim_category = m
+			mode: import
+			source =
+					let
+						Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\dim_category.parquet" ) ),
+						Typed = Table.TransformColumnTypes (
+							Source,
+							{
+								{"category_key", Int64.Type},
+								{"category_code", type text},
+								{"category_name", type text},
+								{"family", type text}
+							}
+						)
+					in
+						Typed
+
+	/// Disconnected monthly data-quality table (Q01-Q04) for the Data Quality page.
+	table data_quality_month
+
+		/// Rows published by the source, before deduplication.
+		measure 'Published Rows' = SUM ( data_quality_month[published_rows] )
+			formatString: #,0
+			displayFolder: 5 Data Quality
+
+		/// Rows kept in fact_sales after deduplication.
+		measure 'Model Rows' = SUM ( data_quality_month[model_rows] )
+			formatString: #,0
+			displayFolder: 5 Data Quality
+
+		/// Q01. Exact duplicate rows removed (rule R02).
+		measure 'Duplicate Rows Removed' = SUM ( data_quality_month[duplicate_rows_removed] )
+			formatString: #,0
+			displayFolder: 5 Data Quality
+
+		/// Q01. Duplicate rows as a share of published rows.
+		measure 'Duplicate Rows %' = DIVIDE ( [Duplicate Rows Removed], [Published Rows] )
+			formatString: 0.0%
+			displayFolder: 5 Data Quality
+
+		/// Q02. Sales value of the removed duplicates.
+		measure 'Duplicate Value Removed' = SUM ( data_quality_month[duplicate_sales_usd_removed] )
+			formatString: \$#,0
+			displayFolder: 5 Data Quality
+
+		/// Q03. Rows with line-level invoice IDs (to Aug 2025).
+		measure 'Line-level ID Rows' = SUM ( data_quality_month[line_level_id_rows] )
+			formatString: #,0
+			displayFolder: 5 Data Quality
+
+		/// Q03. Rows with invoice-level invoice IDs (from Sep 2025).
+		measure 'Invoice-level ID Rows' = SUM ( data_quality_month[invoice_level_id_rows] )
+			formatString: #,0
+			displayFolder: 5 Data Quality
+
+		/// Q04. Rows whose published liters differ from bottles x volume (rule R06).
+		measure 'Recomputed Liters Rows' = SUM ( data_quality_month[liters_recomputed_rows] )
+			formatString: #,0
+			displayFolder: 5 Data Quality
+
+		column month_start
+			dataType: dateTime
+			formatString: mmm yyyy
+			summarizeBy: none
+			sourceColumn: month_start
+
+		column year_month
+			dataType: string
+			summarizeBy: none
+			sourceColumn: year_month
+
+		column published_rows
+			dataType: int64
+			isHidden
+			formatString: #,0
+			summarizeBy: sum
+			sourceColumn: published_rows
+
+		column model_rows
+			dataType: int64
+			isHidden
+			formatString: #,0
+			summarizeBy: sum
+			sourceColumn: model_rows
+
+		column duplicate_rows_removed
+			dataType: int64
+			isHidden
+			formatString: #,0
+			summarizeBy: sum
+			sourceColumn: duplicate_rows_removed
+
+		column published_sales_usd
+			dataType: decimal
+			isHidden
+			formatString: \$#,0.00
+			summarizeBy: sum
+			sourceColumn: published_sales_usd
+
+		column model_sales_usd
+			dataType: decimal
+			isHidden
+			formatString: \$#,0.00
+			summarizeBy: sum
+			sourceColumn: model_sales_usd
+
+		column duplicate_sales_usd_removed
+			dataType: decimal
+			isHidden
+			formatString: \$#,0.00
+			summarizeBy: sum
+			sourceColumn: duplicate_sales_usd_removed
+
+		column line_level_id_rows
+			dataType: int64
+			isHidden
+			formatString: #,0
+			summarizeBy: sum
+			sourceColumn: line_level_id_rows
+
+		column invoice_level_id_rows
+			dataType: int64
+			isHidden
+			formatString: #,0
+			summarizeBy: sum
+			sourceColumn: invoice_level_id_rows
+
+		column distinct_invoice_ids
+			dataType: int64
+			isHidden
+			formatString: #,0
+			summarizeBy: sum
+			sourceColumn: distinct_invoice_ids
+
+		column liters_recomputed_rows
+			dataType: int64
+			isHidden
+			formatString: #,0
+			summarizeBy: sum
+			sourceColumn: liters_recomputed_rows
+
+		column published_liters
+			dataType: double
+			isHidden
+			formatString: #,0.00
+			summarizeBy: sum
+			sourceColumn: published_liters
+
+		column model_liters
+			dataType: decimal
+			isHidden
+			formatString: #,0.000
+			summarizeBy: sum
+			sourceColumn: model_liters
+
+		partition data_quality_month = m
+			mode: import
+			source =
+					let
+						Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\data_quality_month.parquet" ) ),
+						Typed = Table.TransformColumnTypes (
+							Source,
+							{
+								{"month_start", type date},
+								{"year_month", type text},
+								{"published_rows", Int64.Type},
+								{"model_rows", Int64.Type},
+								{"duplicate_rows_removed", Int64.Type},
+								{"published_sales_usd", Currency.Type},
+								{"model_sales_usd", Currency.Type},
+								{"duplicate_sales_usd_removed", Currency.Type},
+								{"line_level_id_rows", Int64.Type},
+								{"invoice_level_id_rows", Int64.Type},
+								{"distinct_invoice_ids", Int64.Type},
+								{"liters_recomputed_rows", Int64.Type},
+								{"published_liters", type number},
+								{"model_liters", Currency.Type}
+							}
+						)
+					in
+						Typed
+
+	relationship fact_sales_date_key
+		fromColumn: fact_sales.date_key
+		toColumn: dim_date.date_key
+
+	relationship fact_sales_store_key
+		fromColumn: fact_sales.store_key
+		toColumn: dim_store.store_key
+
+	relationship fact_sales_item_key
+		fromColumn: fact_sales.item_key
+		toColumn: dim_item.item_key
+
+	relationship fact_sales_vendor_key
+		fromColumn: fact_sales.vendor_key
+		toColumn: dim_vendor.vendor_key
+
+	relationship fact_sales_category_key
+		fromColumn: fact_sales.category_key
+		toColumn: dim_category.category_key

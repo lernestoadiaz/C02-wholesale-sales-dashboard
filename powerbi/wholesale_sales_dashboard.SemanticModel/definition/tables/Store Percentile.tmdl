@@ -1,0 +1,15 @@
+/// Disconnected axis for the store Pareto curve: 1 to 100 (% of active stores).
+table 'Store Percentile'
+	lineageTag: ad4a8543-db6e-4fd5-bd8f-70823bc84bb7
+
+	column 'Top % of Stores'
+		dataType: int64
+		formatString: 0\%
+		lineageTag: 9d20ba90-959e-40d1-b17f-899e8908bcf0
+		summarizeBy: none
+		sourceColumn: [Top % of Stores]
+
+	partition 'Store Percentile' = calculated
+		mode: import
+		source = SELECTCOLUMNS ( GENERATESERIES ( 1, 100, 1 ), "Top % of Stores", [Value] )
+

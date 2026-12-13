@@ -1,0 +1,13 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.1.0/schema.json",
+  "pageOrder": [
+    "3310d6970b0c7b75ebe0",
+    "products_mix",
+    "customers_regions",
+    "store_detail",
+    "item_detail",
+    "data_quality",
+    "tooltip_month"
+  ],
+  "activePageName": "3310d6970b0c7b75ebe0"
+}

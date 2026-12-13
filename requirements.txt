@@ -1,0 +1,7 @@
+# C02 environment (Python >= 3.12; tested on 3.15). Install: pip install -r requirements.txt
+duckdb>=2.0,<3        # ingestion, star-schema build, SQL KPI reconciliation
+pandas>=3.0,<4        # fine-grained cleaning and table exports
+pyarrow>=21           # Parquet read/write
+matplotlib>=3.9,<4    # report charts
+notebook>=7,<8        # Jupyter for exploration and narrative
+ipykernel>=6          # kernel for Jupyter / VS Code

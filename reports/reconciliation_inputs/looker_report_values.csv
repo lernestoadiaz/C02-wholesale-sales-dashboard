@@ -1,0 +1,16 @@
+power_bi_filter,measure,looker_value,display_decimals,unit
+dim_date[year] = 2025,Net Sales,424810000,-4,
+dim_date[year] = 2025,Net Sales YoY %,-0.05,1,%
+dim_date[year] = 2025,Liters Sold,22200000,-5,
+dim_date[year] = 2025,Liters Sold YoY %,-0.048,1,%
+dim_date[year] = 2025,Price per Liter,19.15,2,
+dim_date[year] = 2025,Price per Liter YoY %,-0.002,1,%
+dim_date[year] = 2025,Active Stores,2243,0,
+dim_date[year] = 2025,Active Stores YoY %,0.038,1,%
+dim_date[year] = 2025,Return Rate %,0.0008,2,%
+dim_date[year] = 2025,New Stores,191,0,
+dim_date[year] = 2025,Lost Stores,109,0,
+dim_date[year] = 2025,Retained Stores,2052,0,
+"dim_date[year] = 2025, dim_store[chain] = Independent",Store Mix %,0.3876,2,%
+(no filter),Duplicate Rows Removed,554076,0,
+(no filter),Duplicate Value Removed,95880000,-4,

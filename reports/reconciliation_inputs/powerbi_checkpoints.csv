@@ -1,0 +1,100 @@
+[power_bi_filter],[measure],[power_bi_value]
+(no filter),Duplicate Rows Removed,554076
+(no filter),Duplicate Value Removed,95884032.69
+(no filter),Invoice-level ID Rows,862795
+(no filter),Line-level ID Rows,6858350
+(no filter),Liters Sold,69225475.365
+(no filter),Model Rows,7721145
+(no filter),Net Sales,1318120362.15
+(no filter),Published Rows,8275221
+(no filter),Recomputed Liters Rows,285833
+(no filter),Sales Lines,7721145
+dim_date[year] = 2023,Active Stores,2110
+dim_date[year] = 2023,Bottles Sold,31263866
+dim_date[year] = 2023,Gross Sales,446641665.76
+dim_date[year] = 2023,Liters Sold,23728763.49
+dim_date[year] = 2023,Net Sales,446070662.52
+dim_date[year] = 2023,Net Sales per Active Store,211407.8969
+dim_date[year] = 2023,Price per Liter,18.7987318727327
+dim_date[year] = 2023,Return Rate %,0.0012784370195924
+dim_date[year] = 2023,Returns,571003.24
+dim_date[year] = 2023,Sales Lines,2639557
+dim_date[year] = 2023,Top 10% Store Share,0.585215398935355
+dim_date[year] = 2023,Top 20 Vendor Share,0.897994010561141
+dim_date[year] = 2024,Active Stores,2161
+dim_date[year] = 2024,Active Stores PY,2110
+dim_date[year] = 2024,Active Stores YoY %,0.0241706161137441
+dim_date[year] = 2024,Bottles Sold,31390251
+dim_date[year] = 2024,Gross Sales,447680781.92
+dim_date[year] = 2024,Liters Sold,23308642.675
+dim_date[year] = 2024,Liters Sold PY,23728763.49
+dim_date[year] = 2024,Liters Sold YoY %,-0.0177051288482458
+dim_date[year] = 2024,Lost Stores,112
+dim_date[year] = 2024,Lost Stores PY Net Sales,6844739.85
+dim_date[year] = 2024,Net Sales,447235413.62
+dim_date[year] = 2024,Net Sales per Active Store,206957.6185
+dim_date[year] = 2024,Net Sales PY,446070662.52
+dim_date[year] = 2024,Net Sales YoY %,0.00261113585327477
+dim_date[year] = 2024,New Stores,163
+dim_date[year] = 2024,New Stores Net Sales,9223643.12
+dim_date[year] = 2024,Price per Liter,19.1875357075034
+dim_date[year] = 2024,Price per Liter PY,18.7987318727327
+dim_date[year] = 2024,Price per Liter YoY %,0.0206824501462574
+dim_date[year] = 2024,Retained Stores,1998
+dim_date[year] = 2024,Return Rate %,0.000994834529393729
+dim_date[year] = 2024,Returns,445368.3
+dim_date[year] = 2024,Sales Lines,2590975
+dim_date[year] = 2024,Top 10% Store Share,0.581042628683238
+dim_date[year] = 2024,Top 20 Vendor Share,0.909395171343856
+dim_date[year] = 2025,Active Stores,2243
+dim_date[year] = 2025,Active Stores PY,2161
+dim_date[year] = 2025,Active Stores YoY %,0.037945395650162
+dim_date[year] = 2025,Bottles Sold,30440723
+dim_date[year] = 2025,Gross Sales,425164642.9
+dim_date[year] = 2025,Liters Sold,22188069.2
+dim_date[year] = 2025,Liters Sold PY,23308642.675
+dim_date[year] = 2025,Liters Sold YoY %,-0.0480754495499597
+dim_date[year] = 2025,Lost Stores,109
+dim_date[year] = 2025,Lost Stores PY Net Sales,4884536.35
+dim_date[year] = 2025,Net Sales,424814286.01
+dim_date[year] = 2025,Net Sales per Active Store,189395.58
+dim_date[year] = 2025,Net Sales PY,447235413.62
+dim_date[year] = 2025,Net Sales YoY %,-0.0501327196532125
+dim_date[year] = 2025,New Stores,191
+dim_date[year] = 2025,New Stores Net Sales,8430281.05
+dim_date[year] = 2025,Price per Liter,19.1460681946133
+dim_date[year] = 2025,Price per Liter PY,19.1875357075034
+dim_date[year] = 2025,Price per Liter YoY %,-0.00216116928834353
+dim_date[year] = 2025,Retained Stores,2052
+dim_date[year] = 2025,Return Rate %,0.000824049920073916
+dim_date[year] = 2025,Returns,350356.89
+dim_date[year] = 2025,Sales Lines,2490613
+dim_date[year] = 2025,Top 10% Store Share,0.591052369373683
+dim_date[year] = 2025,Top 20 Vendor Share,0.909466610336417
+"dim_date[year] = 2025, dim_category[family] = Whiskey",Category Mix %,0.319699755946539
+"dim_date[year] = 2025, dim_store[chain] = Independent",Store Mix %,0.387596181796306
+"dim_date[year] = 2025, dim_vendor[vendor_name] = DIAGEO AMERICAS",Vendor Mix %,0.20310764600315
+dim_date[year_month] = 2025-06,Active Stores PY YTD,2070
+dim_date[year_month] = 2025-06,Active Stores YTD,2125
+dim_date[year_month] = 2025-06,Active Stores YTD vs PY %,0.0265700483091787
+dim_date[year_month] = 2025-06,Liters Sold PY YTD,11350135.575
+dim_date[year_month] = 2025-06,Liters Sold YTD,10732603.785
+dim_date[year_month] = 2025-06,Liters Sold YTD vs PY %,-0.0544074373314259
+dim_date[year_month] = 2025-06,Net Sales PY YTD,214752459.38
+dim_date[year_month] = 2025-06,Net Sales YTD,202975122.87
+dim_date[year_month] = 2025-06,Net Sales YTD vs PY %,-0.0548414511479948
+dim_date[year_month] = 2025-06,Price per Liter PY YTD,18.9206955248198
+dim_date[year_month] = 2025-06,Price per Liter YTD,18.912011189091
+dim_date[year_month] = 2025-06,Price per Liter YTD vs PY %,-0.000458986072547003
+dim_date[year_month] = 2025-12,Active Stores,2001
+dim_date[year_month] = 2025-12,Active Stores MoM %,0.0193581253183902
+dim_date[year_month] = 2025-12,Active Stores PM,1963
+dim_date[year_month] = 2025-12,Liters Sold,2044927.68
+dim_date[year_month] = 2025-12,Liters Sold MoM %,0.124165088244583
+dim_date[year_month] = 2025-12,Liters Sold PM,1819063.5
+dim_date[year_month] = 2025-12,Net Sales,41657070
+dim_date[year_month] = 2025-12,Net Sales MoM %,0.201022145770924
+dim_date[year_month] = 2025-12,Net Sales PM,34684681
+dim_date[year_month] = 2025-12,Price per Liter,20.3709257825685
+dim_date[year_month] = 2025-12,Price per Liter MoM %,0.0683681234456014
+dim_date[year_month] = 2025-12,Price per Liter PM,19.0673283258116

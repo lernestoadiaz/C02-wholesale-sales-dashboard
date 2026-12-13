@@ -1,0 +1,190 @@
+/// Disconnected monthly data-quality table (Q01-Q04) for the Data Quality page.
+table data_quality_month
+	lineageTag: e07a2783-a947-4575-a24f-33ceb402e1de
+
+	/// Rows published by the source, before deduplication.
+	measure 'Published Rows' = SUM ( data_quality_month[published_rows] )
+		formatString: #,0
+		displayFolder: 5 Data Quality
+		lineageTag: 226297a1-ab12-44f3-a6ab-6edcccb353cf
+
+	/// Rows kept in fact_sales after deduplication.
+	measure 'Model Rows' = SUM ( data_quality_month[model_rows] )
+		formatString: #,0
+		displayFolder: 5 Data Quality
+		lineageTag: 8ce157b2-0f90-476b-9160-543694aec5a5
+
+	/// Q01. Exact duplicate rows removed (rule R02).
+	measure 'Duplicate Rows Removed' = SUM ( data_quality_month[duplicate_rows_removed] )
+		formatString: #,0
+		displayFolder: 5 Data Quality
+		lineageTag: 4ae4a256-d147-4a38-95f5-2530d9a66dcb
+
+	/// Q01. Duplicate rows as a share of published rows.
+	measure 'Duplicate Rows %' = DIVIDE ( [Duplicate Rows Removed], [Published Rows] )
+		formatString: 0.0%
+		displayFolder: 5 Data Quality
+		lineageTag: 3a3e57a6-d829-4b24-bd38-291ec7d47797
+
+	/// Q02. Sales value of the removed duplicates.
+	measure 'Duplicate Value Removed' = SUM ( data_quality_month[duplicate_sales_usd_removed] )
+		formatString: \$#,0
+		displayFolder: 5 Data Quality
+		lineageTag: 5facffc1-907e-4fb2-9027-bde8e5ec0957
+
+	/// Q03. Rows with line-level invoice IDs (to Aug 2025).
+	measure 'Line-level ID Rows' = SUM ( data_quality_month[line_level_id_rows] )
+		formatString: #,0
+		displayFolder: 5 Data Quality
+		lineageTag: 7c564a07-479a-43ac-8cb7-4f8b58596b56
+
+	/// Q03. Rows with invoice-level invoice IDs (from Sep 2025).
+	measure 'Invoice-level ID Rows' = SUM ( data_quality_month[invoice_level_id_rows] )
+		formatString: #,0
+		displayFolder: 5 Data Quality
+		lineageTag: c0e577e5-182a-4a32-a699-84a2f9809df0
+
+	/// Q04. Rows whose published liters differ from bottles x volume (rule R06).
+	measure 'Recomputed Liters Rows' = SUM ( data_quality_month[liters_recomputed_rows] )
+		formatString: #,0
+		displayFolder: 5 Data Quality
+		lineageTag: eb42ca43-8bed-48a0-9e17-c5b7dcb6967d
+
+	column month_start
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: 41eed57f-18d0-473b-9453-9b84a3555e81
+		summarizeBy: none
+		sourceColumn: month_start
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column year_month
+		dataType: string
+		lineageTag: 1a2972a9-3af7-4148-81ea-30560e1dce98
+		summarizeBy: none
+		sourceColumn: year_month
+
+	column published_rows
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: 7dc5534d-a57a-4bfa-b822-9a44547336e1
+		summarizeBy: sum
+		sourceColumn: published_rows
+
+	column model_rows
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: 45a401bf-5c7d-45c6-8753-81242131f828
+		summarizeBy: sum
+		sourceColumn: model_rows
+
+	column duplicate_rows_removed
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: 801832f4-8daf-49ce-94fb-3ef834d34fb8
+		summarizeBy: sum
+		sourceColumn: duplicate_rows_removed
+
+	column published_sales_usd
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00
+		lineageTag: 396b5bcd-3808-4797-bef9-818c61024c5c
+		summarizeBy: sum
+		sourceColumn: published_sales_usd
+
+	column model_sales_usd
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00
+		lineageTag: 8b45a2c0-b2b5-451e-9c41-3902a9a5dcea
+		summarizeBy: sum
+		sourceColumn: model_sales_usd
+
+	column duplicate_sales_usd_removed
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00
+		lineageTag: cd8fdaec-8a54-4408-bb3f-bc4051c49fa6
+		summarizeBy: sum
+		sourceColumn: duplicate_sales_usd_removed
+
+	column line_level_id_rows
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: 9a12bf3d-afd5-4fb4-a75d-db15a1735468
+		summarizeBy: sum
+		sourceColumn: line_level_id_rows
+
+	column invoice_level_id_rows
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: 60ccfd31-d60c-474d-82bb-4fbb87e06ddd
+		summarizeBy: sum
+		sourceColumn: invoice_level_id_rows
+
+	column distinct_invoice_ids
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: 3242acea-1f21-4bdc-b9c4-bbfb055523f1
+		summarizeBy: sum
+		sourceColumn: distinct_invoice_ids
+
+	column liters_recomputed_rows
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: a9ed32b4-3bac-488d-a300-f70f501cb912
+		summarizeBy: sum
+		sourceColumn: liters_recomputed_rows
+
+	column published_liters
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		lineageTag: be192120-54fe-4ca3-8b74-fe43f15a33c0
+		summarizeBy: sum
+		sourceColumn: published_liters
+
+	column model_liters
+		dataType: decimal
+		isHidden
+		formatString: #,0.000
+		lineageTag: e6b4c63f-b650-436b-98f5-28e3cbc388eb
+		summarizeBy: sum
+		sourceColumn: model_liters
+
+	partition data_quality_month = m
+		mode: import
+		source =
+				let
+					Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\data_quality_month.parquet" ) ),
+					Typed = Table.TransformColumnTypes (
+						Source,
+						{
+							{"month_start", type date},
+							{"year_month", type text},
+							{"published_rows", Int64.Type},
+							{"model_rows", Int64.Type},
+							{"duplicate_rows_removed", Int64.Type},
+							{"published_sales_usd", Currency.Type},
+							{"model_sales_usd", Currency.Type},
+							{"duplicate_sales_usd_removed", Currency.Type},
+							{"line_level_id_rows", Int64.Type},
+							{"invoice_level_id_rows", Int64.Type},
+							{"distinct_invoice_ids", Int64.Type},
+							{"liters_recomputed_rows", Int64.Type},
+							{"published_liters", type number},
+							{"model_liters", Currency.Type}
+						}
+					)
+				in
+					Typed
+

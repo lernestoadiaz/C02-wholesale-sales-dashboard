@@ -1,0 +1,21 @@
+priority,pattern,chain
+1,^HY-?VEE,Hy-Vee
+2,^CASEY'?S,Casey's
+3,^FAREWAY,Fareway
+4,^(KUM & GO|MAVERIK),Maverik (incl. Kum & Go)
+5,^WAL-?MART,Walmart
+6,^SAM'?S CLUB,Sam's Club
+7,^COSTCO,Costco
+8,^TARGET,Target
+9,^WALGREENS,Walgreens
+10,^CVS,CVS
+11,^KWIK (STAR|TRIP),Kwik Trip / Kwik Star
+12,^QUIK ?TRIP,QuikTrip
+13,^CIRCLE K,Circle K
+14,^YESWAY,Yesway
+15,^MEGA SAVER,Mega Saver
+16,^SMOKIN'? JOE'?S,Smokin' Joe's
+17,^BREW( OIL)?\b,Brew Oil
+18,^BIG 10 MART,Big 10 Mart
+19,^HARTIG DRUG,Hartig Drug
+20,^(BROTHERS|BROTHER'S) MARKET,Brothers Market

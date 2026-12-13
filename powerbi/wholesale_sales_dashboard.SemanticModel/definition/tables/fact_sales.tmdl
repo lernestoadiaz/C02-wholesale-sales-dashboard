@@ -1,0 +1,518 @@
+/// One deduplicated invoice line (data_model.md R01-R14). Vendor and category keys are as sold.
+table fact_sales
+	lineageTag: 5476856b-39da-48df-9b25-a7b29510f53b
+
+	/// K04. Revenue after returns: sum of sales_usd.
+	measure 'Net Sales' = SUM ( fact_sales[sales_usd] )
+		formatString: \$#,0
+		displayFolder: 1 Sales
+		lineageTag: 9ec75eb4-d259-49aa-bef9-3bfd97ead037
+
+	/// K01. Value of shipped product before returns (lines with bottles > 0).
+	measure 'Gross Sales' = CALCULATE ( SUM ( fact_sales[sales_usd] ), KEEPFILTERS ( fact_sales[is_return] = FALSE () ) )
+		formatString: \$#,0
+		displayFolder: 1 Sales
+		lineageTag: 02efe514-122f-46bf-bf07-59034bfb5087
+
+	/// K02. Value of returned product, as a positive number (lines with bottles < 0).
+	measure Returns = - CALCULATE ( SUM ( fact_sales[sales_usd] ), KEEPFILTERS ( fact_sales[is_return] = TRUE () ) )
+		formatString: \$#,0
+		displayFolder: 1 Sales
+		lineageTag: 5abfb42a-97f0-4ec1-b03f-1c33264870f0
+
+	/// K03. Returns as a share of gross sales.
+	measure 'Return Rate %' = DIVIDE ( [Returns], [Gross Sales] )
+		formatString: 0.00%
+		displayFolder: 1 Sales
+		lineageTag: c830265f-ea79-4643-b3a3-1a571ceec0ab
+
+	/// K05. Net liters (bottles x bottle volume / 1000).
+	measure 'Liters Sold' = SUM ( fact_sales[liters] )
+		formatString: #,0
+		displayFolder: 1 Sales
+		lineageTag: 4a42295d-ec8d-458e-9fbf-2405f2857d0f
+
+	/// K06. Net bottles.
+	measure 'Bottles Sold' = SUM ( fact_sales[bottles] )
+		formatString: #,0
+		displayFolder: 1 Sales
+		lineageTag: ac92fb05-de94-40db-baa3-4e308bb55dd2
+
+	/// K07. Net sales per net liter (premiumization signal).
+	measure 'Price per Liter' = DIVIDE ( [Net Sales], [Liters Sold] )
+		formatString: \$#,0.00
+		displayFolder: 1 Sales
+		lineageTag: 63a574d5-10ea-477e-ac41-735dc0d62876
+
+	/// Number of invoice lines (row count used in the SQL reconciliation).
+	measure 'Sales Lines' = COUNTROWS ( fact_sales )
+		formatString: #,0
+		displayFolder: 1 Sales
+		lineageTag: 3a56f5df-c66e-4d10-a7c5-90288ca0f385
+
+	/// K08. Stores with net sales > 0 in the current filter context.
+	measure 'Active Stores' = COUNTROWS ( FILTER ( VALUES ( dim_store[store_key] ), [Net Sales] > 0 ) )
+		formatString: #,0
+		displayFolder: 2 Customers
+		lineageTag: cc6b73a7-3098-47c1-a697-a2159c9e227f
+
+	/// K11. Net sales divided by active stores.
+	measure 'Net Sales per Active Store' = DIVIDE ( [Net Sales], [Active Stores] )
+		formatString: \$#,0
+		displayFolder: 2 Customers
+		lineageTag: d97929b7-2265-453b-8833-479d9ef63d10
+
+	/// K09. Stores active (net sales > 0) in the selected year and not in the prior year. Needs one year selected; starts in 2024.
+	measure 'New Stores' =
+			VAR _year = SELECTEDVALUE ( dim_date[year] )
+			VAR _firstYear = CALCULATE ( MIN ( dim_date[year] ), REMOVEFILTERS ( dim_date ) )
+			VAR _stores =
+				ADDCOLUMNS (
+					VALUES ( dim_store[store_key] ),
+					"@cy", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year ),
+					"@py", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year - 1 )
+				)
+			RETURN
+				IF ( _year > _firstYear, COUNTROWS ( FILTER ( _stores, [@cy] > 0 && NOT ( [@py] > 0 ) ) ) )
+		formatString: #,0
+		displayFolder: 2 Customers
+		lineageTag: 004a3683-9cb4-4dc6-bd9d-21511cb94904
+
+	/// Stores active in the selected year and in the prior year. Needs one year selected.
+	measure 'Retained Stores' =
+			VAR _year = SELECTEDVALUE ( dim_date[year] )
+			VAR _firstYear = CALCULATE ( MIN ( dim_date[year] ), REMOVEFILTERS ( dim_date ) )
+			VAR _stores =
+				ADDCOLUMNS (
+					VALUES ( dim_store[store_key] ),
+					"@cy", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year ),
+					"@py", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year - 1 )
+				)
+			RETURN
+				IF ( _year > _firstYear, COUNTROWS ( FILTER ( _stores, [@cy] > 0 && [@py] > 0 ) ) )
+		formatString: #,0
+		displayFolder: 2 Customers
+		lineageTag: 64520556-95e7-4460-965b-2444a1046a0a
+
+	/// K10. Stores active in the prior year and not in the selected year. Needs one year selected; starts in 2024.
+	measure 'Lost Stores' =
+			VAR _year = SELECTEDVALUE ( dim_date[year] )
+			VAR _firstYear = CALCULATE ( MIN ( dim_date[year] ), REMOVEFILTERS ( dim_date ) )
+			VAR _stores =
+				ADDCOLUMNS (
+					VALUES ( dim_store[store_key] ),
+					"@cy", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year ),
+					"@py", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year - 1 )
+				)
+			RETURN
+				IF ( _year > _firstYear, COUNTROWS ( FILTER ( _stores, NOT ( [@cy] > 0 ) && [@py] > 0 ) ) )
+		formatString: #,0
+		displayFolder: 2 Customers
+		lineageTag: 5bb8f1b5-0754-47d9-8440-9a1058f6d1d6
+
+	/// Net sales of new stores in the selected year (sales impact of K09).
+	measure 'New Stores Net Sales' =
+			VAR _year = SELECTEDVALUE ( dim_date[year] )
+			VAR _firstYear = CALCULATE ( MIN ( dim_date[year] ), REMOVEFILTERS ( dim_date ) )
+			VAR _stores =
+				ADDCOLUMNS (
+					VALUES ( dim_store[store_key] ),
+					"@cy", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year ),
+					"@py", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year - 1 )
+				)
+			RETURN
+				IF ( _year > _firstYear, SUMX ( FILTER ( _stores, [@cy] > 0 && NOT ( [@py] > 0 ) ), [@cy] ) )
+		formatString: \$#,0
+		displayFolder: 2 Customers
+		lineageTag: b1639166-8254-4ec9-aa74-a6ab91d1750c
+
+	/// Prior-year net sales of stores lost in the selected year (sales impact of K10).
+	measure 'Lost Stores PY Net Sales' =
+			VAR _year = SELECTEDVALUE ( dim_date[year] )
+			VAR _firstYear = CALCULATE ( MIN ( dim_date[year] ), REMOVEFILTERS ( dim_date ) )
+			VAR _stores =
+				ADDCOLUMNS (
+					VALUES ( dim_store[store_key] ),
+					"@cy", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year ),
+					"@py", CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_date ), dim_date[year] = _year - 1 )
+				)
+			RETURN
+				IF ( _year > _firstYear, SUMX ( FILTER ( _stores, NOT ( [@cy] > 0 ) && [@py] > 0 ), [@py] ) )
+		formatString: \$#,0
+		displayFolder: 2 Customers
+		lineageTag: 406774c2-0d25-4698-bdf8-c26b42cf2269
+
+	/// K12. Share of net sales from the top 10 % of active stores by net sales (store count rounded up).
+	measure 'Top 10% Store Share' =
+			VAR _stores =
+				FILTER (
+					ADDCOLUMNS ( VALUES ( dim_store[store_key] ), "@net", [Net Sales] ),
+					[@net] > 0
+				)
+			VAR _topN = ROUNDUP ( COUNTROWS ( _stores ) / 10, 0 )
+			VAR _top = TOPN ( _topN, _stores, [@net], DESC )
+			RETURN
+				DIVIDE ( SUMX ( _top, [@net] ), [Net Sales] )
+		formatString: 0.0%
+		displayFolder: 3 Concentration and Mix
+		lineageTag: 0e65927c-a572-40ad-9470-b89de804ce5b
+
+	/// K13. Share of net sales from the 20 largest vendors by net sales.
+	measure 'Top 20 Vendor Share' =
+			VAR _vendors = ADDCOLUMNS ( VALUES ( dim_vendor[vendor_key] ), "@net", [Net Sales] )
+			VAR _top = TOPN ( 20, _vendors, [@net], DESC )
+			RETURN
+				DIVIDE ( SUMX ( _top, [@net] ), [Net Sales] )
+		formatString: 0.0%
+		displayFolder: 3 Concentration and Mix
+		lineageTag: c81b81fd-b5f1-493f-ae15-5305f94741eb
+
+	/// K14. Share of net sales over all categories (use with family or category).
+	measure 'Category Mix %' = DIVIDE ( [Net Sales], CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_category ) ) )
+		formatString: 0.0%
+		displayFolder: 3 Concentration and Mix
+		lineageTag: add0d535-7d4d-4d9a-926b-bbb782f1bf11
+
+	/// K14. Share of net sales over all vendors.
+	measure 'Vendor Mix %' = DIVIDE ( [Net Sales], CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_vendor ) ) )
+		formatString: 0.0%
+		displayFolder: 3 Concentration and Mix
+		lineageTag: 7c118679-475e-4480-b6b1-fcd0a6e97ded
+
+	/// K14. Share of net sales over all stores (use with chain, county or store).
+	measure 'Store Mix %' = DIVIDE ( [Net Sales], CALCULATE ( [Net Sales], REMOVEFILTERS ( dim_store ) ) )
+		formatString: 0.0%
+		displayFolder: 3 Concentration and Mix
+		lineageTag: 78aa0928-bbc3-4ca7-b8a4-a388cbecd63f
+
+	/// T01. Net Sales in the same period one year earlier.
+	measure 'Net Sales PY' = CALCULATE ( [Net Sales], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+		formatString: \$#,0
+		displayFolder: 4 Time Intelligence\Net Sales
+		lineageTag: ea36e4a3-d9d2-4b78-88fd-11a1f554e577
+
+	/// T02. Change of Net Sales vs the same period one year earlier.
+	measure 'Net Sales YoY %' =
+			VAR _cur = [Net Sales]
+			VAR _prev = [Net Sales PY]
+			RETURN
+				IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+		formatString: 0.0%
+		displayFolder: 4 Time Intelligence\Net Sales
+		lineageTag: 160ed622-31d5-4c55-9d43-370be1d8a8cc
+
+	/// T03. Net Sales in the previous month (use at month level).
+	measure 'Net Sales PM' = CALCULATE ( [Net Sales], DATEADD ( dim_date[date], -1, MONTH ) )
+		formatString: \$#,0
+		displayFolder: 4 Time Intelligence\Net Sales
+		lineageTag: 6c0ebfad-9e25-427f-ae6d-e0d53e4cc0da
+
+	/// T03. Change of Net Sales vs the previous month.
+	measure 'Net Sales MoM %' =
+			VAR _cur = [Net Sales]
+			VAR _prev = [Net Sales PM]
+			RETURN
+				IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+		formatString: 0.0%
+		displayFolder: 4 Time Intelligence\Net Sales
+		lineageTag: 45458b91-cd00-489a-8b0b-b6e5bbc3cc47
+
+	/// T04. Net Sales from 1 January to the last date in context.
+	measure 'Net Sales YTD' = CALCULATE ( [Net Sales], DATESYTD ( dim_date[date] ) )
+		formatString: \$#,0
+		displayFolder: 4 Time Intelligence\Net Sales
+		lineageTag: e73907ea-f2aa-40a7-9a86-b5e729bb42c6
+
+	/// T04. Net Sales year-to-date one year earlier.
+	measure 'Net Sales PY YTD' = CALCULATE ( [Net Sales], SAMEPERIODLASTYEAR ( DATESYTD ( dim_date[date] ) ) )
+		formatString: \$#,0
+		displayFolder: 4 Time Intelligence\Net Sales
+		lineageTag: 176df4f4-1cab-4d5f-a5d7-389381c4d82e
+
+	/// T04. Change of Net Sales YTD vs prior-year YTD.
+	measure 'Net Sales YTD vs PY %' =
+			VAR _cur = [Net Sales YTD]
+			VAR _prev = [Net Sales PY YTD]
+			RETURN
+				IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+		formatString: 0.0%
+		displayFolder: 4 Time Intelligence\Net Sales
+		lineageTag: c9481378-5941-4a8f-9795-4e03f9437c02
+
+	/// T01. Liters Sold in the same period one year earlier.
+	measure 'Liters Sold PY' = CALCULATE ( [Liters Sold], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+		formatString: #,0
+		displayFolder: 4 Time Intelligence\Liters Sold
+		lineageTag: 3320a459-16f8-490e-ad37-6a5a61610d53
+
+	/// T02. Change of Liters Sold vs the same period one year earlier.
+	measure 'Liters Sold YoY %' =
+			VAR _cur = [Liters Sold]
+			VAR _prev = [Liters Sold PY]
+			RETURN
+				IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+		formatString: 0.0%
+		displayFolder: 4 Time Intelligence\Liters Sold
+		lineageTag: f683b900-4306-46d6-8ae1-44d075575d60
+
+	/// T03. Liters Sold in the previous month (use at month level).
+	measure 'Liters Sold PM' = CALCULATE ( [Liters Sold], DATEADD ( dim_date[date], -1, MONTH ) )
+		formatString: #,0
+		displayFolder: 4 Time Intelligence\Liters Sold
+		lineageTag: 2013e8ef-456b-47ab-9861-ff9d2a062e92
+
+	/// T03. Change of Liters Sold vs the previous month.
+	measure 'Liters Sold MoM %' =
+			VAR _cur = [Liters Sold]
+			VAR _prev = [Liters Sold PM]
+			RETURN
+				IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+		formatString: 0.0%
+		displayFolder: 4 Time Intelligence\Liters Sold
+		lineageTag: befa9fd9-89a7-450d-951f-503a43805bcb
+
+	/// T04. Liters Sold from 1 January to the last date in context.
+	measure 'Liters Sold YTD' = CALCULATE ( [Liters Sold], DATESYTD ( dim_date[date] ) )
+		formatString: #,0
+		displayFolder: 4 Time Intelligence\Liters Sold
+		lineageTag: 5ba1765a-3d6f-4163-b8ad-bcd8e653b79d
+
+	/// T04. Liters Sold year-to-date one year earlier.
+	measure 'Liters Sold PY YTD' = CALCULATE ( [Liters Sold], SAMEPERIODLASTYEAR ( DATESYTD ( dim_date[date] ) ) )
+		formatString: #,0
+		displayFolder: 4 Time Intelligence\Liters Sold
+		lineageTag: aea22320-9cca-467c-b159-b4480abaa801
+
+	/// T04. Change of Liters Sold YTD vs prior-year YTD.
+	measure 'Liters Sold YTD vs PY %' =
+			VAR _cur = [Liters Sold YTD]
+			VAR _prev = [Liters Sold PY YTD]
+			RETURN
+				IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+		formatString: 0.0%
+		displayFolder: 4 Time Intelligence\Liters Sold
+		lineageTag: 6ab13705-e7cc-43eb-955a-afb4cc642791
+
+	/// T01. Price per Liter in the same period one year earlier.
+	measure 'Price per Liter PY' = CALCULATE ( [Price per Liter], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+		formatString: \$#,0.00
+		displayFolder: 4 Time Intelligence\Price per Liter
+		lineageTag: 64b19103-3c1a-44e5-b73a-7f45dd10fba8
+
+	/// T02. Change of Price per Liter vs the same period one year earlier.
+	measure 'Price per Liter YoY %' =
+			VAR _cur = [Price per Liter]
+			VAR _prev = [Price per Liter PY]
+			RETURN
+				IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+		formatString: 0.0%
+		displayFolder: 4 Time Intelligence\Price per Liter
+		lineageTag: a93174bb-3a3f-4607-af41-a1a0282f5961
+
+	/// T03. Price per Liter in the previous month (use at month level).
+	measure 'Price per Liter PM' = CALCULATE ( [Price per Liter], DATEADD ( dim_date[date], -1, MONTH ) )
+		formatString: \$#,0.00
+		displayFolder: 4 Time Intelligence\Price per Liter
+		lineageTag: cb5e7835-3dd4-40e3-ae2e-2e5ae5de9282
+
+	/// T03. Change of Price per Liter vs the previous month.
+	measure 'Price per Liter MoM %' =
+			VAR _cur = [Price per Liter]
+			VAR _prev = [Price per Liter PM]
+			RETURN
+				IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+		formatString: 0.0%
+		displayFolder: 4 Time Intelligence\Price per Liter
+		lineageTag: 80f10c16-3722-4e28-8fee-d87da30986cd
+
+	/// T04. Price per Liter from 1 January to the last date in context.
+	measure 'Price per Liter YTD' = CALCULATE ( [Price per Liter], DATESYTD ( dim_date[date] ) )
+		formatString: \$#,0.00
+		displayFolder: 4 Time Intelligence\Price per Liter
+		lineageTag: 3636e387-b207-4034-9487-7c54045f849d
+
+	/// T04. Price per Liter year-to-date one year earlier.
+	measure 'Price per Liter PY YTD' = CALCULATE ( [Price per Liter], SAMEPERIODLASTYEAR ( DATESYTD ( dim_date[date] ) ) )
+		formatString: \$#,0.00
+		displayFolder: 4 Time Intelligence\Price per Liter
+		lineageTag: 356a1f50-48bd-439b-b75a-86a23cfdaffb
+
+	/// T04. Change of Price per Liter YTD vs prior-year YTD.
+	measure 'Price per Liter YTD vs PY %' =
+			VAR _cur = [Price per Liter YTD]
+			VAR _prev = [Price per Liter PY YTD]
+			RETURN
+				IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+		formatString: 0.0%
+		displayFolder: 4 Time Intelligence\Price per Liter
+		lineageTag: 32ede247-1795-4be0-b23e-ae45b3bef167
+
+	/// T01. Active Stores in the same period one year earlier.
+	measure 'Active Stores PY' = CALCULATE ( [Active Stores], SAMEPERIODLASTYEAR ( dim_date[date] ) )
+		formatString: #,0
+		displayFolder: 4 Time Intelligence\Active Stores
+		lineageTag: 7164f56c-cd32-4461-aade-efbd2cad6c5f
+
+	/// T02. Change of Active Stores vs the same period one year earlier.
+	measure 'Active Stores YoY %' =
+			VAR _cur = [Active Stores]
+			VAR _prev = [Active Stores PY]
+			RETURN
+				IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+		formatString: 0.0%
+		displayFolder: 4 Time Intelligence\Active Stores
+		lineageTag: 98293d72-2a84-4940-800f-dd42018d8e08
+
+	/// T03. Active Stores in the previous month (use at month level).
+	measure 'Active Stores PM' = CALCULATE ( [Active Stores], DATEADD ( dim_date[date], -1, MONTH ) )
+		formatString: #,0
+		displayFolder: 4 Time Intelligence\Active Stores
+		lineageTag: e04d0cef-4238-47a6-9441-fd0713c8336b
+
+	/// T03. Change of Active Stores vs the previous month.
+	measure 'Active Stores MoM %' =
+			VAR _cur = [Active Stores]
+			VAR _prev = [Active Stores PM]
+			RETURN
+				IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+		formatString: 0.0%
+		displayFolder: 4 Time Intelligence\Active Stores
+		lineageTag: 97916317-586b-4d79-8e55-acd071ba17d4
+
+	/// T04. Active Stores from 1 January to the last date in context.
+	measure 'Active Stores YTD' = CALCULATE ( [Active Stores], DATESYTD ( dim_date[date] ) )
+		formatString: #,0
+		displayFolder: 4 Time Intelligence\Active Stores
+		lineageTag: 32b587fa-30c9-4ba6-8ac6-c0c05b246017
+
+	/// T04. Active Stores year-to-date one year earlier.
+	measure 'Active Stores PY YTD' = CALCULATE ( [Active Stores], SAMEPERIODLASTYEAR ( DATESYTD ( dim_date[date] ) ) )
+		formatString: #,0
+		displayFolder: 4 Time Intelligence\Active Stores
+		lineageTag: 2baa1418-5937-41e1-99a2-e4f668d30ff6
+
+	/// T04. Change of Active Stores YTD vs prior-year YTD.
+	measure 'Active Stores YTD vs PY %' =
+			VAR _cur = [Active Stores YTD]
+			VAR _prev = [Active Stores PY YTD]
+			RETURN
+				IF ( NOT ISBLANK ( _cur ) && NOT ISBLANK ( _prev ), DIVIDE ( _cur - _prev, _prev ) )
+		formatString: 0.0%
+		displayFolder: 4 Time Intelligence\Active Stores
+		lineageTag: aa22dc8b-e2e1-4d09-9fb2-10ec1c4b71bb
+
+	column sales_line_id
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 714f6096-5ac2-4d56-b692-7136ea88a4e8
+		summarizeBy: none
+		sourceColumn: sales_line_id
+
+	column date_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 01c5f709-4045-4aaa-a155-91786a74ca65
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column store_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: f6d78701-7f18-4c51-8e42-41eba1b916c9
+		summarizeBy: none
+		sourceColumn: store_key
+
+	column item_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: bc5e3a00-6697-43b1-bcd6-2d20ff0410e1
+		summarizeBy: none
+		sourceColumn: item_key
+
+	column vendor_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 051a8452-d84d-4610-ba74-a64a41429193
+		summarizeBy: none
+		sourceColumn: vendor_key
+
+	column category_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 0c71a863-64e8-4130-9b63-56fae047a1ec
+		summarizeBy: none
+		sourceColumn: category_key
+
+	column invoice_id
+		dataType: string
+		lineageTag: 17fb1371-3448-4595-95f7-ff94fabb9a02
+		summarizeBy: none
+		sourceColumn: invoice_id
+
+	column invoice_id_era
+		dataType: string
+		lineageTag: 9ae60854-7d75-4dbd-abcc-94a69019d93b
+		summarizeBy: none
+		sourceColumn: invoice_id_era
+
+	column bottles
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: fab6ba8b-dcdf-4d34-adc0-d8c82a0c62b1
+		summarizeBy: sum
+		sourceColumn: bottles
+
+	column sales_usd
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.00
+		lineageTag: dcb7ae51-f537-448b-8f08-18dc093bda9f
+		summarizeBy: sum
+		sourceColumn: sales_usd
+
+	column liters
+		dataType: decimal
+		isHidden
+		formatString: #,0.000
+		lineageTag: a43c15e9-4237-4fbb-ac8d-703d1987bc40
+		summarizeBy: sum
+		sourceColumn: liters
+
+	column is_return
+		dataType: boolean
+		lineageTag: d87582c3-258e-4061-b3ea-fba9c05df552
+		summarizeBy: none
+		sourceColumn: is_return
+
+	partition fact_sales = m
+		mode: import
+		source =
+				let
+					Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\fact_sales.parquet" ) ),
+					Typed = Table.TransformColumnTypes (
+						Source,
+						{
+							{"sales_line_id", Int64.Type},
+							{"date_key", Int64.Type},
+							{"store_key", Int64.Type},
+							{"item_key", Int64.Type},
+							{"vendor_key", Int64.Type},
+							{"category_key", Int64.Type},
+							{"invoice_id", type text},
+							{"invoice_id_era", type text},
+							{"bottles", Int64.Type},
+							{"sales_usd", Currency.Type},
+							{"liters", Currency.Type},
+							{"is_return", type logical}
+						}
+					)
+				in
+					Typed
+

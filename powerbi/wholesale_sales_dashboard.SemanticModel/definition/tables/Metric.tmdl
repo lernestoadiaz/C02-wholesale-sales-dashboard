@@ -1,0 +1,63 @@
+/// Metric switch (field parameter) for the trend charts. Slice on 'Metric Group' (single select) to show the current-year and prior-year fields of one metric.
+table Metric
+	lineageTag: 09116b61-3bb9-4c46-b012-c4fe26a346b9
+
+	column Metric
+		dataType: string
+		lineageTag: 22a263bd-852c-4a0c-9463-de40f60f5ff2
+		summarizeBy: none
+		sourceColumn: [Value1]
+		sortByColumn: 'Metric Order'
+
+		relatedColumnDetails
+			groupByColumn: 'Metric Fields'
+
+	column 'Metric Fields'
+		dataType: string
+		isHidden
+		lineageTag: b537f72e-a8eb-4502-91da-d9af83885844
+		summarizeBy: none
+		sourceColumn: [Value2]
+		sortByColumn: 'Metric Order'
+
+		extendedProperty ParameterMetadata =
+				{
+				  "version": 3,
+				  "kind": 2
+				}
+
+	column 'Metric Order'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: f49deea1-e5db-4b5b-a73c-dbffea31bb00
+		summarizeBy: none
+		sourceColumn: [Value3]
+
+	column 'Metric Group'
+		dataType: string
+		lineageTag: b8f511c1-b4fe-404c-b37c-0ba7c8fc4d53
+		summarizeBy: none
+		sourceColumn: [Value4]
+		sortByColumn: 'Metric Group Order'
+
+	column 'Metric Group Order'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: ba73a616-3f46-4203-be12-fdf3d1a9f3d4
+		summarizeBy: none
+		sourceColumn: [Value5]
+
+	partition Metric = calculated
+		mode: import
+		source =
+				{
+					( "Net Sales", NAMEOF ( 'fact_sales'[Net Sales] ), 0, "Net Sales", 0 ),
+					( "Net Sales PY", NAMEOF ( 'fact_sales'[Net Sales PY] ), 1, "Net Sales", 0 ),
+					( "Liters Sold", NAMEOF ( 'fact_sales'[Liters Sold] ), 2, "Liters Sold", 1 ),
+					( "Liters Sold PY", NAMEOF ( 'fact_sales'[Liters Sold PY] ), 3, "Liters Sold", 1 ),
+					( "Bottles Sold", NAMEOF ( 'fact_sales'[Bottles Sold] ), 4, "Bottles Sold", 2 ),
+					( "Bottles Sold PY", NAMEOF ( 'Report Helpers'[Bottles Sold PY] ), 5, "Bottles Sold", 2 )
+				}
+

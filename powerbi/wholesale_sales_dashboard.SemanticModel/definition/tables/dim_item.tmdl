@@ -1,0 +1,56 @@
+/// Items with current attributes.
+table dim_item
+	lineageTag: f1e06647-1e39-4915-92a1-6e1d7cacd924
+
+	column item_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 31725c41-3620-4c24-9dc9-a79b3e55b1c8
+		summarizeBy: none
+		sourceColumn: item_key
+
+	column item_no
+		dataType: string
+		lineageTag: d55bbecc-63f0-4b3d-b040-6bc5f3c31224
+		summarizeBy: none
+		sourceColumn: item_no
+
+	column item_description
+		dataType: string
+		lineageTag: 760100df-61cb-4cf7-a482-e876fe09eebb
+		summarizeBy: none
+		sourceColumn: item_description
+
+	column pack
+		dataType: int64
+		formatString: 0
+		lineageTag: 2e8d3bc4-dbca-49c1-8e33-da3438d5af27
+		summarizeBy: none
+		sourceColumn: pack
+
+	column bottle_volume_ml
+		dataType: int64
+		formatString: #,0
+		lineageTag: 05508de9-2500-46de-9801-0687bc2ab475
+		summarizeBy: none
+		sourceColumn: bottle_volume_ml
+
+	partition dim_item = m
+		mode: import
+		source =
+				let
+					Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\dim_item.parquet" ) ),
+					Typed = Table.TransformColumnTypes (
+						Source,
+						{
+							{"item_key", Int64.Type},
+							{"item_no", type text},
+							{"item_description", type text},
+							{"pack", Int64.Type},
+							{"bottle_volume_ml", Int64.Type}
+						}
+					)
+				in
+					Typed
+

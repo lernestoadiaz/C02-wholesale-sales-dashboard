@@ -1,0 +1,29 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_ProTooling = ["TMDLView_Desktop","DaxQueryView_Desktop","DevMode"]
+
+annotation PBI_QueryOrder = ["fact_sales","dim_date","dim_store","dim_item","dim_vendor","dim_category","data_quality_month","DataFolder"]
+
+ref table fact_sales
+ref table dim_date
+ref table dim_store
+ref table dim_item
+ref table dim_vendor
+ref table dim_category
+ref table data_quality_month
+ref table 'Report Helpers'
+ref table Metric
+ref table 'Store Percentile'
+ref table county_map
+
+ref cultureInfo en-US
+

@@ -1,0 +1,24 @@
+relationship fact_sales_date_key
+	fromColumn: fact_sales.date_key
+	toColumn: dim_date.date_key
+
+relationship fact_sales_store_key
+	fromColumn: fact_sales.store_key
+	toColumn: dim_store.store_key
+
+relationship fact_sales_item_key
+	fromColumn: fact_sales.item_key
+	toColumn: dim_item.item_key
+
+relationship fact_sales_vendor_key
+	fromColumn: fact_sales.vendor_key
+	toColumn: dim_vendor.vendor_key
+
+relationship fact_sales_category_key
+	fromColumn: fact_sales.category_key
+	toColumn: dim_category.category_key
+
+relationship dim_store_county_map
+	fromColumn: dim_store.county
+	toColumn: county_map.county
+

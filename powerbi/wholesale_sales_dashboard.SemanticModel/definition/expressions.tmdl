@@ -1,0 +1,6 @@
+/// Folder that holds the Parquet files built by src/build_model.py (data/processed/model), without a trailing backslash.
+expression DataFolder = "C:\path\to\C02-wholesale-sales-dashboard\data\processed\model" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: a5d6ad49-04ce-4d86-9cb2-33c79bb8dd76
+
+	annotation PBI_ResultType = Text
+

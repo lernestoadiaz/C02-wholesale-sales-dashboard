@@ -1,0 +1,40 @@
+/// Vendors with current name.
+table dim_vendor
+	lineageTag: db9f3404-3127-480b-8389-659b77fe6a19
+
+	column vendor_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: c24577c8-3a08-4677-a10c-0f6f26d9dfbb
+		summarizeBy: none
+		sourceColumn: vendor_key
+
+	column vendor_number
+		dataType: string
+		lineageTag: 8bdfafc5-6fb5-4a78-9789-42385be98f34
+		summarizeBy: none
+		sourceColumn: vendor_number
+
+	column vendor_name
+		dataType: string
+		lineageTag: ed4bf620-31c9-4c51-95ca-fba170cbcc0f
+		summarizeBy: none
+		sourceColumn: vendor_name
+
+	partition dim_vendor = m
+		mode: import
+		source =
+				let
+					Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\dim_vendor.parquet" ) ),
+					Typed = Table.TransformColumnTypes (
+						Source,
+						{
+							{"vendor_key", Int64.Type},
+							{"vendor_number", type text},
+							{"vendor_name", type text}
+						}
+					)
+				in
+					Typed
+

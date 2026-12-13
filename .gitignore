@@ -1,0 +1,39 @@
+# Credentials and secrets — never commit (ESP-GIT-04)
+.env
+.env.*
+*.env
+*.pem
+*.key
+credentials*.json
+secrets*.json
+
+# Large data: raw and processed files stay local; published via GitHub Release (ESP-DATOS-02)
+data/raw/
+data/processed/*
+!data/processed/.gitkeep
+
+# Environments and caches
+.venv*/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.jupyter/
+
+# OS and editors
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+~$*
+
+# Power BI: .pbix > 100 MB goes to the GitHub Release, not the repo (D-C02-09)
+*.pbix
+# Power BI local cache / backups
+*.pbix.bak
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+
+# DuckDB spill files
+.tmp/

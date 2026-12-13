@@ -1,0 +1,15 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "tooltip_month",
+  "displayName": "Month at a glance",
+  "displayOption": "ActualSize",
+  "height": 300,
+  "width": 400,
+  "pageBinding": {
+    "name": "pb_tooltip_month",
+    "type": "Tooltip",
+    "parameters": []
+  },
+  "visibility": "HiddenInViewMode",
+  "type": "Tooltip"
+}

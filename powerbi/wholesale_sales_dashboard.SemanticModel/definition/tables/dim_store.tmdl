@@ -1,0 +1,113 @@
+/// Stores (customers) with current attributes; chain from src/reference/chain_rules.csv.
+table dim_store
+	lineageTag: 140af1ed-d558-4726-a5fe-2a8672a3f59a
+
+	column store_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 46f5434f-94b2-40cd-9406-c0dcc3f3ba32
+		summarizeBy: none
+		sourceColumn: store_key
+
+	column store_no
+		dataType: string
+		lineageTag: a2b8bc2d-72db-48de-8df3-24a2d58378d1
+		summarizeBy: none
+		sourceColumn: store_no
+
+	column store_name
+		dataType: string
+		lineageTag: 0dc6584c-e49b-4e0b-bf7b-f8be80963738
+		summarizeBy: none
+		sourceColumn: store_name
+
+	column chain
+		dataType: string
+		lineageTag: 27e8c836-30c5-4f71-ad0f-6b18379db3f9
+		summarizeBy: none
+		sourceColumn: chain
+
+	column is_chain
+		dataType: boolean
+		lineageTag: 4da2ce63-9227-47c0-8a56-9c79e45b7572
+		summarizeBy: none
+		sourceColumn: is_chain
+
+	column address
+		dataType: string
+		lineageTag: 2c1df48b-4595-4f1d-82d8-82db2b675d82
+		dataCategory: Address
+		summarizeBy: none
+		sourceColumn: address
+
+	column city
+		dataType: string
+		lineageTag: 19160179-b4d4-4a7b-9767-0574b64d8e7b
+		dataCategory: City
+		summarizeBy: none
+		sourceColumn: city
+
+	column zip_code
+		dataType: string
+		lineageTag: f51f4d5f-d0fb-4f2a-ac61-4e52376ea1f5
+		dataCategory: PostalCode
+		summarizeBy: none
+		sourceColumn: zip_code
+
+	column county_fips
+		dataType: string
+		lineageTag: b59dc7a5-b8cb-4632-a8d6-9864b6f03365
+		summarizeBy: none
+		sourceColumn: county_fips
+
+	column county
+		dataType: string
+		lineageTag: 1ccebe92-b19e-452a-97e6-dbf91d98c2dd
+		dataCategory: County
+		summarizeBy: none
+		sourceColumn: county
+
+	column first_purchase_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: c833447a-e3f5-40d3-80d9-0482ff42642b
+		summarizeBy: none
+		sourceColumn: first_purchase_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column last_purchase_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 2deec259-8d0d-4c08-87f8-4f24decea020
+		summarizeBy: none
+		sourceColumn: last_purchase_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition dim_store = m
+		mode: import
+		source =
+				let
+					Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\dim_store.parquet" ) ),
+					Typed = Table.TransformColumnTypes (
+						Source,
+						{
+							{"store_key", Int64.Type},
+							{"store_no", type text},
+							{"store_name", type text},
+							{"chain", type text},
+							{"is_chain", type logical},
+							{"address", type text},
+							{"city", type text},
+							{"zip_code", type text},
+							{"county_fips", type text},
+							{"county", type text},
+							{"first_purchase_date", type date},
+							{"last_purchase_date", type date}
+						}
+					)
+				in
+					Typed
+

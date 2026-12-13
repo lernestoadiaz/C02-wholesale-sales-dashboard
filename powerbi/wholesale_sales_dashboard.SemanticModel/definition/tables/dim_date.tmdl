@@ -1,0 +1,110 @@
+/// Calendar 2023-01-01 to 2025-12-31; marked as the date table.
+table dim_date
+	lineageTag: 84778868-ff40-4b03-9e5d-662dba825d88
+	dataCategory: Time
+
+	column date_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 646f10b2-8936-4eac-b086-3548b2a2c41a
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column date
+		dataType: dateTime
+		isKey
+		formatString: yyyy-mm-dd
+		lineageTag: 9e608f58-387f-4a4c-8b98-a634a9cf727d
+		summarizeBy: none
+		sourceColumn: date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column year
+		dataType: int64
+		formatString: 0
+		lineageTag: 4fb288c0-8a8d-40b4-a2b1-04230acfdd9f
+		summarizeBy: none
+		sourceColumn: year
+
+	column quarter
+		dataType: int64
+		formatString: 0
+		lineageTag: ec2a2420-2cc4-47c2-b503-78e0a36811f8
+		summarizeBy: none
+		sourceColumn: quarter
+
+	column month
+		dataType: int64
+		formatString: 0
+		lineageTag: 33da1cba-0ce7-4d26-98fe-fa5d8025bffe
+		summarizeBy: none
+		sourceColumn: month
+
+	column month_name
+		dataType: string
+		lineageTag: 0a47c7bf-c0b5-443e-8441-daa7e1768a13
+		summarizeBy: none
+		sourceColumn: month_name
+		sortByColumn: month
+
+	column year_month
+		dataType: string
+		lineageTag: 337521c1-d898-4493-9e07-a89166e2b9fd
+		summarizeBy: none
+		sourceColumn: year_month
+
+	column month_start
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: c9f8b854-722b-47ba-b685-2d8cb46b823a
+		summarizeBy: none
+		sourceColumn: month_start
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column day_of_week
+		dataType: int64
+		formatString: 0
+		lineageTag: 80db8965-32b2-4caf-a842-5a2dc7175fa6
+		summarizeBy: none
+		sourceColumn: day_of_week
+
+	column day_name
+		dataType: string
+		lineageTag: 35b116ae-c4f5-4dd8-9e98-5de7520d14a8
+		summarizeBy: none
+		sourceColumn: day_name
+		sortByColumn: day_of_week
+
+	column is_weekend
+		dataType: boolean
+		lineageTag: e0f94985-04a9-4f60-882f-72878a7eaded
+		summarizeBy: none
+		sourceColumn: is_weekend
+
+	partition dim_date = m
+		mode: import
+		source =
+				let
+					Source = Parquet.Document ( File.Contents ( Text.TrimEnd ( DataFolder, "\" ) & "\dim_date.parquet" ) ),
+					Typed = Table.TransformColumnTypes (
+						Source,
+						{
+							{"date_key", Int64.Type},
+							{"date", type date},
+							{"year", Int64.Type},
+							{"quarter", Int64.Type},
+							{"month", Int64.Type},
+							{"month_name", type text},
+							{"year_month", type text},
+							{"month_start", type date},
+							{"day_of_week", Int64.Type},
+							{"day_name", type text},
+							{"is_weekend", type logical}
+						}
+					)
+				in
+					Typed
+

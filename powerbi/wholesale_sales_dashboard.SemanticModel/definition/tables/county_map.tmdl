@@ -1,0 +1,35 @@
+/// Iowa county names for the filled map (dim_store[county] alone is ambiguous across states). Filters dim_store.
+table county_map
+	lineageTag: c9aaf8dc-6bdb-4698-9e5c-964a9051ef6a
+
+	column county
+		dataType: string
+		isHidden
+		lineageTag: fe494703-24bb-4490-ac8b-114516174278
+		summarizeBy: none
+		sourceColumn: [county]
+
+	column 'County Location'
+		dataType: string
+		lineageTag: 1a7e1186-ecf1-4c41-94b7-3b0334b91fbb
+		dataCategory: Place
+		summarizeBy: none
+		sourceColumn: [County Location]
+
+	column State
+		dataType: string
+		lineageTag: 1385c0fb-a3d7-49c4-b317-27ccae5cdae4
+		dataCategory: StateOrProvince
+		summarizeBy: none
+		sourceColumn: [State]
+
+	partition county_map = calculated
+		mode: import
+		source =
+				SELECTCOLUMNS (
+					ALLNOBLANKROW ( dim_store[county] ),
+					"county", dim_store[county],
+					"County Location", dim_store[county] & " County, Iowa, United States",
+					"State", "Iowa"
+				)
+
